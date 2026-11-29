@@ -99,6 +99,69 @@ The download service wants `left` / `top` in slide pixels (section `x` / `y` plu
 `width` / `height` in pixels of the requested downsample level, and answers with a redirect.
 `quality=100` is honoured and gives about 2x the bytes of quality 90.
 
+## Linearization (`linearize.py`, `depth_profiles.py`)
+
+This unrolls the cortex along the outer face of the EGL so the layers become horizontal bands. Each
+crop becomes strips of (position along the surface) x (depth below it), at 2 um, holding the
+counterstain, the ISH signal and RGB. It is a port of the core of `flatten.py` (branch
+`atlas-labels-quant`, the P7 sections) with its parameters: fissure-midline cuts through fused EGL,
+the outer contour of the cut tissue as the reference line, and columns as streamlines of the smoothed
+depth field. It runs on what an Allen crop has before any trained model: tissue and the EGL candidate,
+both from the counterstain.
+
+Allen-specific parts:
+
+- **Cerebellum mask.** The sections hold the whole brain. The tissue the line may run round is the
+  main EGL pieces, plus the non-EGL tissue inside their convex hull that lines the EGL's inner face
+  (EGL contact at least 25% of the best piece's), plus a 12 um rim outside it. Midbrain and brainstem
+  pressed against the outer face of the EGL touch it along one side only and are left out. The hull
+  cuts the cerebellum off the brainstem across the peduncle.
+- **Thin rims are not cortex.** The counterstain EGL candidate stops a few um short of the tissue
+  edge. Counted as cortex, that rim put cortex on both sides of the whole EGL, and the fissure finder
+  cut along the entire EGL. Only non-EGL tissue thicker than 24 um (opened with a 12 um disk) is cortex.
+- **Lumens stay open.** Only vessel-sized holes (<= 400 um2) are filled. Filled, the open lumen at a
+  fissure base read as cortex ringed by EGL, and the cut looped round it.
+- **Coverage.** Columns are kept where EGL lies within 20 um of their first EGL-or-cortex sample, with
+  up to 40 um of meninges skipped (as in `flatten.coverage`) and gaps up to 200 um bridged. Strips
+  shorter than 300 um, or whose columns reach a median under 100 um, are dropped (EGL-only slivers).
+  The strip starts at its anterior (image-left) end.
+
+`depth_profiles.py` pools every column of every strip on one depth axis that allows for EGL
+thickness: fraction of the EGL from pia (0) to its bottom (1), then um below the EGL. It then plots
+each gene's baseline-subtracted ISH signal on that axis, each row scaled to its own maximum.
+
+```bash
+python3 linearize.py --genes Atoh1 Calb1 Chat --midline-um 400   # -> <data>/linear/<id>.npz + QC .jpg
+python3 depth_profiles.py                                         # -> <data>/depth_profiles.tsv / .jpg
+```
+
+### First run (2026-11-29: 22 marker genes, 87 sections within 400 um of the midline)
+
+- All 87 linearized, with no errors. The main strip is a median 9.1 mm (about 11 mm of cortex per
+  section including fissure-wall strips). In 11 sections the main strip is under 5 mm, because the
+  cortex came out in two or more pieces (see the limitation below).
+- EGL thickness over 332k columns: median 48 um (IQR 40-58).
+- Depth profiles, with the Chat control subtracted, rows scaled to their own maximum, and fold over
+  control in brackets:
+  - **Outer EGL** (20-40% of the way into the EGL): Atoh1 (6x), Barhl1 (10x), Mycn (10x).
+  - **Inner EGL** (70-100%): Nhlh1 (11x), Cntn2 (18x), Neurod1 (19x), Zic1 (9x; Zic1 is also in the IGL).
+    The inner/outer EGL split comes out of the Allen data with no p27.
+  - **Pax6** (5x) runs across the whole EGL and below.
+  - **Purkinje layer**, 20-40 um below the EGL: Calb1 (25x), Foxp2 (8x), Pcp2 (3x).
+  - **Bergmann glia**, 40-55 um below: Gdf10 (20x), Sox2 (3.5x).
+  - **Deep tissue**: Olig2 (4x) and Pax2 (4x) run on into the white matter.
+  - **Gabra6** is at the 2x cut-off, consistent with its onset after P4.
+  - **Not above control** (under 2x Chat): Mbp, Gli1, Tbr1, Pvalb, Slc17a6. The DCN genes would need
+    the core, which the 300 um columns do not reach.
+- The unmixing leaves a small artifact that rises where the counterstain is sparse, just below the EGL.
+  Row-scaled, it made Chat and every weak gene "peak" in the Purkinje layer. Hence the control
+  subtraction and the 2x cut-off.
+
+**Known limitation.** Where a gene's EGL signal swamps the counterstain (Neurod1 on the dorsal
+surface), the EGL candidate drops out there, the hull cuts that surface off, and the cortex comes out
+as two strips. The same root cause, EGL detection, sits under both this and the labelling work.
+A trained segmentation, or the same brain's Nissl section registered to the ISH, fixes it at the source.
+
 ## Labelling conventions (P4)
 
 Same label numbers as the main pipeline (see the top-level README). One P4 difference: neither the

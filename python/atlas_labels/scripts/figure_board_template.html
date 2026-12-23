@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Choose the final figures</title>
+<meta name="claude:search" content="A figure selection board for a paper revision: every candidate figure shown large with a short caption, and buttons under each to mark it main, supplement, response only or drop, plus a note. Choices are saved with the page. Looks like a white scientific plate with large figures in a two-column grid and a running tally at the top.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaf0);--mute:light-dark(#5b6170,#9aa1b2);--line:light-dark(#e2e4ea,#262b36);--card:light-dark(#ffffff,#151922);--car:light-dark(#c1121f,#ff5a66);--pru:light-dark(#0b4f8a,#7fb6ea);--soft:light-dark(#f4f5f8,#1b2030)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+header{padding:40px 20px 18px;max-width:1240px;margin:auto}
+h1{font-weight:600;font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 12px}
+.lede{max-width:68ch;color:var(--mute);margin:0}
+.tally{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.tally div{flex:1 1 120px;border-top:3px solid var(--line);padding-top:6px}
+.tally b{display:block;font-size:28px;line-height:1.1}
+.tally span{color:var(--mute);font-size:14px}
+.tally .main{border-color:var(--car)}.tally .supp{border-color:var(--pru)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:6px;max-width:1240px;margin:auto;padding:8px 16px;white-space:nowrap}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px;background:var(--soft)}
+nav a:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--pru);outline-offset:2px}
+main{max-width:1240px;margin:auto;padding:0 16px 60px}
+h2{font-weight:600;font-size:26px;margin:40px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.card[data-c=main]{box-shadow:0 0 0 2px var(--car)}.card[data-c=supp]{box-shadow:0 0 0 2px var(--pru)}.card[data-c=drop]{opacity:.55}
+.shot{display:block;width:100%;padding:0;border:0;background:#fff;cursor:zoom-in}
+.shot img{display:block;width:100%;height:auto}
+.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px}
+.body h3{margin:0;font-size:18px;font-weight:600}
+.body p{margin:0;font-size:15px}
+.file{color:var(--mute);font-size:13px;font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg button{min-height:44px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;font:inherit;font-size:14px;cursor:pointer;padding:4px}
+.seg button[aria-pressed=true]{color:#fff;border-color:transparent}
+.seg button[data-v=main][aria-pressed=true]{background:var(--car)}.seg button[data-v=supp][aria-pressed=true]{background:var(--pru)}
+.seg button[data-v=response][aria-pressed=true]{background:#5b6170}.seg button[data-v=drop][aria-pressed=true]{background:#2a2e38}
+textarea{width:100%;min-height:44px;font:16px/1.4 Literata,Georgia,serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+.status{font-size:13px;color:var(--mute);min-height:1.2em}
+#box{position:fixed;inset:0;z-index:20;background:rgba(10,12,16,.94);display:none;flex-direction:column}
+#box.on{display:flex}
+#box .bar{display:flex;gap:8px;align-items:center;padding:8px 12px;color:#e8eaf0}
+#box .bar span{flex:1;font-size:15px}
+#box button{min-height:44px;min-width:44px;border:1px solid #444a58;background:#1b2030;color:#e8eaf0;border-radius:8px;font:inherit;font-size:14px;padding:0 12px;cursor:pointer}
+#box .pane{flex:1;overflow:auto;text-align:center}
+#box img{max-width:100%;height:auto;background:#fff}
+#box.full img{max-width:none}
+.note{color:var(--mute);font-size:14px;margin-top:10px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header>
+<h1>Choose the final figures</h1>
+<p class="lede">Every candidate figure for the revision, newest versions (NeuN+ call with local background, 1.44×). Mark each one; your choices and notes save with this page, and Claude reads them from here.</p>
+<div class="tally" id="tally"></div>
+<p class="note" id="dbnote">Connecting to the page's storage…</p>
+</header>
+<nav><div class="scroll" id="nav"></div></nav>
+<main id="main"></main>
+<div id="box" role="dialog" aria-modal="true" aria-label="Figure at full size"><div class="bar"><span id="boxt"></span><button id="boxf" type="button">Actual size</button><button id="boxc" type="button" aria-label="Close">Close</button></div><div class="pane" id="boxp"><img id="boxi" alt=""></div></div>
+<script>
+{
+const FIGS=/*FIGS*/[];
+const OPTS=[["main","Main"],["supp","Supplement"],["response","Response only"],["drop","Drop"]];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const slug=g=>g.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+const groups=[...new Set(FIGS.map(f=>f.group))];
+const state={};
+document.getElementById("nav").innerHTML=groups.map(g=>`<a href="#${slug(g)}">${esc(g)}</a>`).join("");
+document.getElementById("main").innerHTML=groups.map(g=>`<section id="${slug(g)}"><h2>${esc(g)}</h2><div class="grid">${
+  FIGS.filter(f=>f.group===g).map(f=>`<article class="card" id="c-${esc(f.id)}" data-id="${esc(f.id)}">
+  <button class="shot" type="button" data-open="${esc(f.id)}" aria-label="Open ${esc(f.title)} at full size"><img src="${esc(f.src)}" width="${f.w}" height="${f.h}" alt="${esc(f.title)}" loading="lazy"></button>
+  <div class="body"><h3>${esc(f.title)}</h3><p>${esc(f.cap)}</p><div class="file">${esc(f.file)}</div>
+  <div class="seg" role="group" aria-label="Choice for ${esc(f.title)}">${OPTS.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="false">${l}</button>`).join("")}</div>
+  <textarea placeholder="Note (optional)" aria-label="Note for ${esc(f.title)}"></textarea><div class="status"></div></div></article>`).join("")}</div></section>`).join("");
+function tally(){
+  const n={main:0,supp:0,response:0,drop:0};let und=0;
+  for(const f of FIGS){const c=state[f.id]?.choice;if(c&&c in n)n[c]++;else und++}
+  document.getElementById("tally").innerHTML=[["main","Main"],["supp","Supplement"],["response","Response only"],["drop","Drop"]].map(([k,l])=>`<div class="${k}"><b>${n[k]}</b><span>${l}</span></div>`).join("")+`<div><b>${und}</b><span>Undecided of ${FIGS.length}</span></div>`;
+}
+function paint(id){
+  const card=document.getElementById("c-"+id);if(!card)return;
+  const s=state[id]||{};card.dataset.c=s.choice||"";
+  for(const b of card.querySelectorAll(".seg button"))b.setAttribute("aria-pressed",String(b.dataset.v===s.choice));
+  const ta=card.querySelector("textarea");if(document.activeElement!==ta&&ta.value!==(s.note||""))ta.value=s.note||"";
+}
+tally();
+let db=null;const pending={};
+async function save(id,patch,card){
+  const st=card.querySelector(".status");
+  state[id]={...(state[id]||{}),...patch};paint(id);tally();
+  if(!db){st.textContent="Not saved: this view has no storage.";return}
+  if(pending[id]){pending[id].again=true;return}
+  pending[id]={again:false};st.textContent="Saving…";
+  try{
+    do{pending[id].again=false;const s=state[id];await db.doc("choices/"+id).set({choice:s.choice||"",note:s.note||"",title:FIGS.find(f=>f.id===id)?.title||id,at:new Date().toString()})}while(pending[id].again);
+    st.textContent="Saved";
+  }catch(e){st.textContent="Not saved ("+(e&&e.code||"error")+")"}
+  delete pending[id];
+}
+document.getElementById("main").addEventListener("click",ev=>{
+  const b=ev.target.closest(".seg button");
+  if(b){const card=b.closest(".card"),id=card.dataset.id,v=b.dataset.v;save(id,{choice:state[id]?.choice===v?"":v},card);return}
+  const o=ev.target.closest("[data-open]");if(o)openBox(o.dataset.open);
+});
+const timers={};
+document.getElementById("main").addEventListener("input",ev=>{
+  if(ev.target.tagName!=="TEXTAREA")return;const card=ev.target.closest(".card"),id=card.dataset.id;
+  clearTimeout(timers[id]);timers[id]=setTimeout(()=>save(id,{note:ev.target.value},card),700);
+});
+const box=document.getElementById("box"),boxi=document.getElementById("boxi");
+function openBox(id){const f=FIGS.find(x=>x.id===id);boxi.src=f.src;boxi.alt=f.title;document.getElementById("boxt").textContent=f.title;box.classList.add("on");box.classList.remove("full");document.getElementById("boxf").textContent="Actual size";document.getElementById("boxc").focus()}
+function closeBox(){box.classList.remove("on")}
+document.getElementById("boxc").addEventListener("click",closeBox);
+document.getElementById("boxf").addEventListener("click",()=>{const on=box.classList.toggle("full");document.getElementById("boxf").textContent=on?"Fit to screen":"Actual size"});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&box.classList.contains("on"))closeBox()});
+const note=document.getElementById("dbnote");
+const t0=setTimeout(()=>{if(!db)note.textContent="Storage is taking a while; choices made now will show as not saved."},10000);
+(async()=>{
+  try{
+    let c=null;
+    for(let i=0;i<100&&!c;i++){c=window.claude&&window.claude.use?window.claude:null;if(!c)await new Promise(r=>setTimeout(r,100))}
+    db=c?await c.use("db"):null;
+  }catch(e){db=null}
+  clearTimeout(t0);
+  if(!db){note.textContent="This view cannot save choices (signed out or storage unavailable). You can still look through the figures.";return}
+  note.textContent="Choices save automatically.";
+  db.collection("choices").onSnapshot(snap=>{
+    for(const d of snap.docs){const v=d.data();state[d.id]={choice:v.choice||"",note:v.note||""};paint(d.id)}
+    tally();
+  },err=>{note.textContent="Could not read saved choices ("+(err&&err.code||"error")+").";});
+})();
+}
+</script>
+</body></html>

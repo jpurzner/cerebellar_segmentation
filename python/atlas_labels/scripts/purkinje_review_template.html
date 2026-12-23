@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check Purkinje detections</title>
+<meta name="claude:search" content="A review page of microscope image tiles from the border between two layers of the developing cerebellum, with automatically detected cells circled. The viewer rejects wrong circles and adds missed cells by clicking; choices are saved. Looks like a grid of square fluorescence images with coloured circles and a toolbar of view buttons.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf2);--mut:light-dark(#5d5a55,#a3a1ad);--line:light-dark(#dedcd6,#2b2d3d);--acc:light-dark(#1d2bd8,#8c96ff);--mark:#ffd23f;--card:light-dark(#f6f5f2,#151726)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding-top:28px}
+h1{font:600 clamp(32px,5vw,46px)/1.05 Spectral,Georgia,serif;margin:0 0 10px}
+.lede{max-width:70ch;margin:0 0 6px}
+.lede b{color:var(--acc)}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;max-width:1240px;margin:14px auto 0}
+.bar button,.bar label{font:500 15px Inter,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.bar button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.bar input{width:18px;height:18px}
+#status{font-size:14px;color:var(--mut);margin-left:auto}
+#status.err{color:#c0392b}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:22px;padding:18px 0 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.card h2{font:600 16px Inter,sans-serif;margin:2px 4px 8px;display:flex;justify-content:space-between;gap:8px}
+.card h2 span{color:var(--mut);font-weight:500}
+.frame{position:relative;width:100%;aspect-ratio:1;background:#000;border-radius:6px;overflow:hidden;cursor:crosshair}
+.frame img,.frame svg{position:absolute;inset:0;width:100%;height:100%}
+.frame img{object-fit:contain}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 4px 2px;font-size:15px}
+.row label{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.row input[type=checkbox]{width:20px;height:20px}
+.row input[type=text]{flex:1 1 200px;font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:16px;font-size:15px;margin:6px 0 0}.key i{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid;vertical-align:-2px;margin-right:6px}
+.done h2::after{content:"done";color:var(--acc);font-weight:600}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.foot{color:var(--mut);font-size:14px;max-width:70ch;padding-bottom:40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Check Purkinje detections</h1>
+  <p class="lede">The detector learnt from your 33 marks; its Purkinje centres are the cyan circles, on your twelve wild-type tiles and two tiles from each cKO mouse. <b>Click a cyan circle that is not a Purkinje cell</b> to reject it (it turns red), and <b>click a Purkinje nucleus it missed</b> to add it (yellow). Your earlier marks show as small yellow dots and already count. Tick <b>All checked</b> when every Purkinje cell in a tile is circled or added and every wrong circle is red.</p>
+  <div class="key"><span><i style="border-color:#3fe0ff"></i>detected</span><span><i style="border-color:#ff4d4d"></i>rejected</span><span><i style="border-color:#ffd23f"></i>added (missed)</span><span><i style="border-color:#ffd23f;width:8px;height:8px;background:#ffd23f"></i>your earlier mark</span></div>
+</header>
+<div class="bar" role="toolbar" aria-label="Views">
+  <button type="button" data-v="faint" aria-pressed="true">Faint DAPI <small>1</small></button>
+  <button type="button" data-v="dapi" aria-pressed="false">DAPI <small>2</small></button>
+  <button type="button" data-v="merge" aria-pressed="false">Merge <small>3</small></button>
+  <button type="button" data-v="p27" aria-pressed="false">p27 <small>4</small></button>
+  <button type="button" data-v="neun" aria-pressed="false">NeuN <small>5</small></button>
+  <label><input type="checkbox" id="border"> ML/IGL border</label>
+  <span id="status" aria-live="polite">Loading saved checks…</span>
+</div>
+<main>
+  <div class="grid" id="grid"></div>
+  <p class="foot">Merge: NeuN green, p27 magenta, DAPI blue. Faint DAPI brightens dim nuclei so granule nuclei saturate. The dashed line is the pipeline's ML/IGL border. Detections shown have a score of at least /*THR*/. Your checks are saved for this page and read back to measure and retrain the detector.</p>
+</main>
+<script>
+{
+const DATA = /*DATA*/null;
+document.querySelector(".foot").innerHTML = document.querySelector(".foot").innerHTML.replace("/*THR*/", DATA.thr);
+const SVGNS = "http://www.w3.org/2000/svg";
+const R_UM = 6, HIT_UM = 8;
+let view = "faint", showBorder = false, db = null;
+const state = {}, chains = {}, cards = {};
+const status = document.getElementById("status");
+function setStatus(t, err) { status.textContent = t; status.classList.toggle("err", !!err); }
+function el(tag, attrs, parent, text) {
+  const e = tag.startsWith("svg:") ? document.createElementNS(SVGNS, tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function cur(id) { const s = state[id]; const d = s ? JSON.parse(JSON.stringify(s)) : {}; d.wrong = d.wrong || []; d.missed = d.missed || []; d.complete = !!d.complete; d.note = d.note || ""; return d; }
+function save(id, doc) {
+  const t = DATA.tiles.find((x) => x.id === id);
+  Object.assign(doc, { section: t.section, r0: t.r0, c0: t.c0, size: t.size, px: t.px, updatedAt: new Date().toISOString() });
+  state[id] = doc; paint(id); total();
+  if (!db) { setStatus("Checks can't be saved in this view. Open the page on claude.ai.", true); return; }
+  setStatus("Saving…");
+  chains[id] = (chains[id] || Promise.resolve()).then(() => db.doc(DATA.collection + "/" + id).set(doc)).then(() => setStatus("Saved"))
+    .catch((e) => setStatus("Not saved: " + (e && e.message ? e.message : "connection problem") + ". Click again to retry.", true));
+}
+function total() {
+  let w = 0, m = 0, d = 0;
+  for (const t of DATA.tiles) { const s = state[t.id]; if (s) { w += (s.wrong || []).length; m += (s.missed || []).length; d += s.complete ? 1 : 0; } }
+  if (!status.classList.contains("err") && status.textContent !== "Saving…") setStatus(w + " rejected, " + m + " added, " + d + " of " + DATA.tiles.length + " tiles checked");
+}
+function paint(id) {
+  const c = cards[id], t = c.t, s = cur(id);
+  c.img.src = "img/" + id + "_" + view + ".png";
+  c.bord.style.display = showBorder ? "" : "none";
+  while (c.marks.firstChild) c.marks.removeChild(c.marks.firstChild);
+  const r = R_UM / t.px;
+  const sw = t.size / 180;
+  for (const p of t.prev) el("svg:circle", { cx: p.x, cy: p.y, r: t.size / 150, fill: "#ffd23f" }, c.marks);
+  for (const p of t.dets) {
+    const bad = s.wrong.includes(p.id);
+    el("svg:circle", { cx: p.x, cy: p.y, r, fill: "none", stroke: bad ? "#ff4d4d" : "#3fe0ff", "stroke-width": sw }, c.marks);
+    if (bad) { const k = r * 0.6; el("svg:path", { d: `M${p.x - k} ${p.y - k}L${p.x + k} ${p.y + k}M${p.x + k} ${p.y - k}L${p.x - k} ${p.y + k}`, stroke: "#ff4d4d", "stroke-width": sw }, c.marks); }
+  }
+  for (const p of s.missed) {
+    el("svg:circle", { cx: p.x, cy: p.y, r, fill: "none", stroke: "#ffd23f", "stroke-width": sw, "stroke-dasharray": (t.size / 50) + " " + (t.size / 90) }, c.marks);
+  }
+  c.count.textContent = t.dets.length + " detected · " + s.wrong.length + " rejected · " + s.missed.length + " added";
+  if (document.activeElement !== c.done) c.done.checked = !!s.complete;
+  if (document.activeElement !== c.note) c.note.value = s.note || "";
+  c.card.classList.toggle("done", !!s.complete);
+}
+const grid = document.getElementById("grid");
+for (const t of DATA.tiles) {
+  const card = el("section", { class: "card", "aria-label": t.id }, grid);
+  const h = el("h2", {}, card);
+  el("span", {}, h, t.section + " · " + t.genotype + " · tile " + t.id.split("_t")[1]);
+  const frame = el("div", { class: "frame" }, card);
+  const img = el("img", { alt: "Tile " + t.id + " at the molecular layer and IGL border", draggable: "false" }, frame);
+  const svg = el("svg:svg", { viewBox: "0 0 " + t.size + " " + t.size, preserveAspectRatio: "xMidYMid meet" }, frame);
+  const bord = el("svg:g", {}, svg);
+  for (const line of t.border) {
+    el("svg:polyline", { points: line.map((p) => p[1] + "," + p[0]).join(" "), fill: "none", stroke: "#7fd3ff", "stroke-width": t.size / 260, "stroke-dasharray": (t.size / 60) + " " + (t.size / 90) }, bord);
+  }
+  const marks = el("svg:g", {}, svg);
+  const row = el("div", { class: "row" }, card);
+  const count = el("strong", {}, row, "0 marked");
+  const lab = el("label", {}, row);
+  const done = el("input", { type: "checkbox" }, lab);
+  lab.appendChild(document.createTextNode("All checked"));
+  const note = el("input", { type: "text", placeholder: "Note (optional)", "aria-label": "Note for " + t.id }, card.appendChild(el("div", { class: "row" })));
+  cards[t.id] = { t, card, img, bord, marks, count, done, note, frame };
+  frame.addEventListener("click", (ev) => {
+    const b = svg.getBoundingClientRect();
+    const x = (ev.clientX - b.left) / b.width * t.size, y = (ev.clientY - b.top) / b.height * t.size;
+    const d = cur(t.id);
+    const near = (p) => Math.hypot(p.x - x, p.y - y) < HIT_UM / t.px;
+    const det = t.dets.filter(near).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    const mi = d.missed.findIndex(near);
+    if (mi >= 0) d.missed.splice(mi, 1);
+    else if (det) { const k = d.wrong.indexOf(det.id); if (k >= 0) d.wrong.splice(k, 1); else d.wrong.push(det.id); }
+    else d.missed.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+    save(t.id, d);
+  });
+  done.addEventListener("change", () => { const d = cur(t.id); d.complete = done.checked; save(t.id, d); });
+  note.addEventListener("change", () => { const d = cur(t.id); d.note = note.value.slice(0, 500); save(t.id, d); });
+  paint(t.id);
+}
+const buttons = [...document.querySelectorAll(".bar button")];
+function setView(v) { view = v; for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.v === v)); for (const id in cards) paint(id); }
+for (const b of buttons) b.addEventListener("click", () => setView(b.dataset.v));
+document.getElementById("border").addEventListener("change", (e) => { showBorder = e.target.checked; for (const id in cards) paint(id); });
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" && e.target.type === "text") return;
+  const v = ["faint", "dapi", "merge", "p27", "neun"][Number(e.key) - 1];
+  if (v) setView(v);
+});
+(async () => {
+  db = (window.claude && window.claude.use) ? await window.claude.use("db") : null;
+  if (!db) { setStatus("Checks can't be saved in this view. Open the page on claude.ai.", true); return; }
+  const timer = setTimeout(() => setStatus("Can't reach saved checks yet; new checks still save when the connection returns.", true), 10000);
+  db.collection(DATA.collection).onSnapshot((snap) => {
+    for (const d of snap.docs) if (!snap.metadata.hasPendingWrites) state[d.id] = d.data();
+    if (!snap.metadata.fromCache) { clearTimeout(timer); setStatus("Checks load and save automatically"); }
+    for (const id in cards) paint(id);
+    total();
+  }, (e) => { clearTimeout(timer); setStatus("Saved checks can't be loaded right now (" + (e && e.code ? e.code : "error") + ").", true); });
+})();
+}
+</script>
+</body>
+</html>

@@ -12,11 +12,17 @@ Panels and where their code comes from (nothing is re-measured):
         pairs with the segmented (Cellpose) outline in yellow on both
   I     every metaneuron nucleus's outline (metaneuron_outlines.py), white on black, WT and cKO
   J     the WT and cKO metaneurons overlaid: 50% coverage as see-through fills, 25/75% contours (R5e E, F data)
+  K-M   NeuN at the inner EGL / ML border (v4): close-ups, NeuN edge and DAPI edge irregularity in the curated crops
 v2 (user, 2026-12-20): R5b NeuN-by-layer panels (old A-D) and the metaneuron aspect per mouse (old N, R5e J) removed;
 the gallery is greyscale NeuN | DAPI pairs instead of a green/blue merge. v1 is in
 outputs/pipeline/backup_neun_figure_2026-12-20.
 v3 (user, 2026-12-20): the metaneuron maps replaced by every nucleus outline (I, black and white) and the two
 metaneurons overlaid (J); gallery 3 pairs x 8 rows to make room. v2 is in outputs/pipeline/backup_neun_figure_2026-12-20/v2.
+v4 (user, 2026-12-31: "lead with crops and add a panel to supplement 2"): K-M added at the bottom (junction(): NeuN at
+the inner EGL / ML border, curated straight crops; K close-ups from junction_closeups.py's windows, L / M from
+outputs/pipeline/junction/shape_sections.csv); the panels above made slightly smaller to fit (overviews 2.45 -> 2.15 in,
+C-G 1.3 -> 1.2 in, gallery 2.0 -> 1.85 in, I / J 1.3 -> 1.15 in), letters unchanged. v3 is in
+outputs/pipeline/backup_neun_figure_2026-12-31.
 Left out: R5b (NeuN by layer, layer sizes); R5e C, D (outlines), G (each mouse's contour), H, I (angle roses), J (aspect);
 Q4 F-H.
 """
@@ -108,7 +114,7 @@ def class_key(fig, x, y):
 
 
 # ------------------------------------------------------------------------------------------------- C-G, Q4
-def nuclei_measures(fig, y):
+def nuclei_measures(fig, y, h=1.3):
     N = QN.nuclei()
     N = N[N.imaging == "20x"]
     P = QN.per_section(N)
@@ -118,7 +124,7 @@ def nuclei_measures(fig, y):
              ("angle_elong", "angle to IGL normal (°)", "Orientation", 45, "E"),
              ("neun_frac", "share of ML nuclei", "NeuN+ nuclei", None, "F")]
     for k, (col, yl, t, ref, L) in enumerate(specs):
-        ax = lettered(ax_at(fig, 0.78 + k * 1.55, y, 0.86, 1.3), L)
+        ax = lettered(ax_at(fig, 0.78 + k * 1.55, y, 0.86, h), L)
         r = S.group_dots(ax, P, col, ylabel=yl, title=None, pooled=True, sizes=(9, 30), p_size=6.5)
         ax.set_xticks([0, 1], ["WT", "cKO"])
         ax.set_title(t, **TITLE)
@@ -134,7 +140,7 @@ def nuclei_measures(fig, y):
     E = N[N.eccentricity >= QN.ELONG]
     bins = np.arange(0, 91, 10)
     xs = bins[:-1] + 5
-    ax = lettered(ax_at(fig, 0.78 + 4 * 1.55, y, 1.05, 1.3), "G")
+    ax = lettered(ax_at(fig, 0.78 + 4 * 1.55, y, 1.05, h), "G")
     for g in ("WT", "cKO"):
         A = QN._mouse_hist(E, g, "20x", bins)
         mu = np.nanmean(A, 0)
@@ -148,6 +154,58 @@ def nuclei_measures(fig, y):
     ax.set_ylabel("density (1 = no preference)")
     ax.set_title("Angles, elongated", **TITLE)
     ax.legend(loc="upper right", frameon=False, handlelength=1.4)
+    return out
+
+
+# ------------------------------------------------------------------------------------------------- K-M, iEGL / ML junction
+JDZ = np.arange(-22.0, 18.01, 0.5)              # depth window of the close-ups, um from the DAPI line
+
+
+def junction(fig, y, h=0.85):
+    """K: WT s3_3 and cKO s3_5 at the inner EGL / ML junction, straight folium walls (the first window of each on the
+    close-up sheet, junction_closeups.py, chosen by rule: NeuN edge SD closest to the section's own over its curated
+    crops), NeuN / local ML background, with the NeuN edge of each 12 um block, its 100 um running line and the DAPI
+    line. L, M: NeuN edge and DAPI edge unevenness in the curated straight crops (junction_shape.py), per mouse."""
+    from scipy import ndimage as ndi
+    import junction_closeups as JCl
+    import junction_row as JR
+    import pandas as pd
+    W_ = pd.read_csv(JCl.OUT / "closeup_windows.csv", index_col=0).windows_cols.apply(eval).to_dict()
+    sw = h * 98.5 / (JDZ[-1] - JDZ[0])            # same um per inch across and down (the window is 98.5 um wide)
+    out = {}
+    for i, (id_, g) in enumerate(zip(PAIR, ("WT", "cKO"))):
+        D = JCl.section_data(id_)
+        j0, j1 = W_[id_][0]
+        (nr,), _ = JR.straighten(D["T"], D["ref"], j0, j1, (D["rel"],), D["rel"].shape, JDZ)
+        nr = ndi.zoom(nr, 2, order=1)
+        wum = nr.shape[1] * 0.25
+        ax = ax_at(fig, 0.6 + i * (sw + 0.15), y, sw, h)
+        if i == 0:
+            lettered(ax, "K")
+        ax.imshow(nr, cmap="gray", vmin=JCl.NEUN_RANGE[0], vmax=JCl.NEUN_RANGE[1], extent=(0, wum, JDZ[-1], JDZ[0]),
+                  interpolation="bilinear", aspect="auto")
+        q = D["d"][(D["d"].col >= j0) & (D["d"].col < j1)].sort_values("col")
+        x = (q.col - j0) * 2.0
+        r = D["ref"][q.col.to_numpy()]
+        ax.axhline(0, color=JCl.CYAN, lw=0.7, ls=(0, (1, 1.2)))
+        ax.plot(x, q.NeuN_edge - q.NeuN_res - r, color="white", lw=0.8, ls=(0, (3, 2)))
+        ax.plot(x, q.NeuN_edge - r, color=JCl.YEL, lw=1.0, marker="o", ms=2.2)
+        ax.set_xlim(0, wum)
+        ax.set_ylim(JDZ[-1], JDZ[0])
+        MF.image_axes(ax)
+        ax.plot([wum - 13, wum - 3], [JDZ[-1] - 2.5] * 2, color="white", lw=1.2, solid_capstyle="butt")
+        ax.set_title(f"{GENO[g]} ({id_}), EGL above, ML below", **{**TITLE, "fontsize": 7.5})
+        out[id_] = dict(window_cols=(j0, j1), edge_sd_here=round(float(q.NeuN_res.std()), 2))
+        del D
+    sh = pd.read_csv(CP.OUT / "junction" / "shape_sections.csv")
+    cu = sh[(sh.set == "curated") & (sh.imaging == "20x")]
+    for k, (col, t, L) in enumerate((("NeuN_edge_sdc", "NeuN edge", "L"), ("DAPI_edge_sdc", "DAPI edge (control)", "M"))):
+        ax = lettered(ax_at(fig, 6.1 + k * 1.3, y, 0.86, h), L)
+        r_ = S.group_dots(ax, cu, col, ylabel="unevenness (µm)", title=None, pooled=True, sizes=(9, 30), p_size=6.5)
+        ax.set_xticks([0, 1], ["WT", "cKO"])
+        ax.set_title(t, **{**TITLE, "fontsize": 7.5})
+        ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.1f}"))
+        out[col] = r_
     return out
 
 
@@ -192,7 +250,7 @@ def pair_gallery(ax, Z, items, ncol, lev):
     return h, Hc, Wc
 
 
-def metaneuron(fig, y):
+def metaneuron(fig, y, gw=2.0, mw=1.3):
     Z, T, meta = ME.load()
     rng = np.random.default_rng(7)                    # as R5e: the gallery picks come first, WT then cKO
     Yo, Xo = MT.frame(MT.NC)
@@ -205,7 +263,7 @@ def metaneuron(fig, y):
            np.percentile(np.concatenate([Z[s_]["crop_neun"].astype(float).ravel() for s_ in Z]), 99.5)]
     ncol, n = 3, 24
     h, Hc, Wc = pair_canvas_shape(n, ncol)
-    gw, gap = 2.0, 0.15
+    gap = 0.15
     gh = gw * Hc / Wc
     for i, g in enumerate(("WT", "cKO")):
         ax = ax_at(fig, 0.35 + i * (gw + gap), y, gw, gh)
@@ -219,7 +277,7 @@ def metaneuron(fig, y):
     fig.text((0.35 + 2 * gw + gap) / W, 1 - (y + gh + 0.05) / H, "NeuN+ nuclei, EGL up; NeuN | DAPI;\nyellow: segmented outline; bar 5 µm",
              ha="right", va="top", fontsize=6, color=S.INK2)
     outl = load_outlines()
-    mw, x0 = 1.3, 0.35 + 2 * gw + gap + 0.42
+    x0 = 0.35 + 2 * gw + gap + 0.42
     for i, g in enumerate(("WT", "cKO")):
         ax = ax_at(fig, x0 + i * (mw + 0.15), y, mw, mw)
         if i == 0:
@@ -316,14 +374,16 @@ def elife_export(fig, name="Figure3_figure_supplement2", pad=0.05):
 
 def main():
     fig = plt.figure(figsize=(W, H))
-    y_e, h_ov = 0.55, 2.45
-    y_w, win = y_e + h_ov + 0.35, 1.25
+    y_e, h_ov = 0.45, 2.15                                   # v4: tighter, to fit the junction row K-M
+    y_w, win = y_e + h_ov + 0.32, 1.25
     x_key, shares = nuclei_sections(fig, y_e, h_ov, y_w, win, 0.05, 0.17)
     class_key(fig, x_key + 0.05, y_e + 0.05)
-    y_g = y_w + win + 0.55
-    sG = nuclei_measures(fig, y_g)
-    y_l = y_g + 1.3 + 0.8
-    sL = metaneuron(fig, y_l)
+    y_g = y_w + win + 0.47
+    sG = nuclei_measures(fig, y_g, h=1.2)
+    y_l = y_g + 1.2 + 0.67
+    sL = metaneuron(fig, y_l, gw=1.85, mw=1.15)
+    y_k = y_l + 2 * 1.15 + 0.42 + 0.47
+    sK = junction(fig, y_k)
     place_letters(fig)
     OUT.mkdir(parents=True, exist_ok=True)
     dpi = int(S.MAX_PX / H)
@@ -346,6 +406,7 @@ def main():
     for k, v in shares.items():
         print(k, {a: round(b, 3) for a, b in v.items()})
     print("metaneuron:", sL)
+    print("junction:", {k: (v if not isinstance(v, dict) or "diff" not in v else f"diff {v['diff']:+.3f} p {v['p']:.3f}") for k, v in sK.items()})
 
 
 if __name__ == "__main__":

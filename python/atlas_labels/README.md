@@ -75,6 +75,29 @@ Check sheets and review pages: `egl_split_check.py`, `egl_surface_check.py`, `eg
 `*_template.html`. Reviewer-response figures: `response_neun.py`, `ml_radial.py`, `metaneuron_figure.py`,
 `radial_method_figure.py`.
 
+## NeuN at the inner EGL / ML junction (Figure 3—figure supplement 2 K–M)
+
+Whether the NeuN+ cells at the base of the inner EGL line up along the ML border (20x litter; WT mouse vs cKO mice by
+Crawford–Howell, and each cKO section against the WT section of its slide).
+
+- `junction_neun.py`: the lower edge of the NeuN band per 12 µm block of flattened columns (half way from the band's
+  peak to the ML level); unevenness = SD about its ±50 µm running median, noise from even / odd columns removed;
+  DAPI and p27 edges as controls. Main measure.
+- `junction_shape.py`: the 43 curated straight crops located in their panoramas (template matching over rotation);
+  straight walls / folium tips / fissure bases by the curvature of the EGL/ML border. The curated crops are the
+  comparison in the paper.
+- `junction_closeups.py`: close-ups (windows chosen by rule) and a page on how the measure is made, plus a draft legend.
+- Checks: `junction_edge_cell.py` (edge at 0.5 µm, roughness by scale), `junction_row.py` (porosity, gaps,
+  lacunarity of the NeuN+ row), `junction_cells.py` (single nuclei as DAPI centres; Cellpose on the band is kept as a
+  pilot record, it merged the dense EGL nuclei).
+
+```bash
+python3 scripts/junction_neun.py run && python3 scripts/junction_neun.py stats
+python3 scripts/junction_shape.py locate && python3 scripts/junction_shape.py run && python3 scripts/junction_shape.py stats
+python3 scripts/junction_closeups.py
+python3 scripts/neun_figure.py                                 # supplement 2 with K-M
+```
+
 ## Earlier stages (training labels and explorations)
 
 1. **Allen reference**: `download_allen_nissl.py`, `allen_nissl_template.py`, `fit_p7_template.py`; Allen P7 layers

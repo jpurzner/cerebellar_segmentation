@@ -14,7 +14,8 @@ Writes outputs/final_<date>/:
 
 Versions frozen: cerebellum_pipeline (out-of-fold U-Net, flatten, measures), ML nuclei v7 (Cellpose, NeuN+ = local
 background x 1.44), outer / inner EGL v5 (mirror rule, surface_labels.py: pia / cut surface / torn EGL / pocket; damaged
-columns left out of the split measures only). figures/main (main_figure.py) is superseded by Figure 3 G-I and
+columns left out of the split measures only), NeuN at the inner EGL / ML junction (junction_*.py; Figure 3-figure
+supplement 2 K-M, added 2026-12-31). figures/main (main_figure.py) is superseded by Figure 3 G-I and
 Figure 3-figure supplement 2 and is not frozen.
 """
 import datetime as dt
@@ -82,7 +83,18 @@ FILES = [
     ("figures/response/R5_legends_and_response.md", None, "text", "-"),
     ("methods_segmentation.md", None, "text", "-"),
     ("methods_segmentation_detailed.md", None, "text", "-"),
-]
+    # NeuN at the inner EGL / ML junction (2026-12-28..31; Figure 3-figure supplement 2 K-M)
+    ("figures/junction/junction_closeups_legend.md", None, "text", "junction_closeups.py"),
+] + [(f"figures/junction/{n}.pdf", None, "figures/junction", f"{s}.py") for n, s in (
+    ("junction_closeups", "junction_closeups"), ("junction_neun", "junction_neun"), ("junction_shape", "junction_shape"),
+    ("junction_edge_cell", "junction_edge_cell"), ("junction_row", "junction_row"), ("junction_cells", "junction_cells"))] + [
+    (f"outputs/pipeline/junction/{f}", n, "tables/junction", s) for f, n, s in (
+        ("sections.csv", "junction_sections.csv", "junction_neun.py"), ("stats.csv", "junction_stats.csv", "junction_neun.py"),
+        ("shape_sections.csv", None, "junction_shape.py"), ("shape_stats.csv", None, "junction_shape.py"),
+        ("crops_located.csv", None, "junction_shape.py"), ("closeup_windows.csv", None, "junction_closeups.py"),
+        ("row_sections.csv", None, "junction_row.py"), ("row_stats.csv", None, "junction_row.py"),
+        ("cell_sections.csv", None, "junction_edge_cell.py"), ("cell_stats.csv", None, "junction_edge_cell.py"),
+        ("cells/centres_sections.csv", None, "junction_cells.py"), ("cells/centres_stats.csv", None, "junction_cells.py"))]
 
 KEYS = ["section", "animal", "genotype", "imaging"]
 
@@ -260,6 +272,73 @@ def results(d):
     return L + [""]
 
 
+
+def ch(d, col, label, unit="µm", ref_p=None):
+    """20x litter: the WT mouse against the cKO mice (Crawford-Howell) and each cKO section against its slide's WT
+    section; ref_p = the p value the figure / stats table shows, checked to 1e-4."""
+    q = d[d.imaging == "20x"] if "imaging" in d else d
+    am = q.groupby(["animal", "genotype"], as_index=False)[col].mean()
+    w = am[am.genotype == "WT"][col].iloc[0]
+    k = am[am.genotype == "cKO"][col].dropna()
+    p = crawford_howell(w, k.values)[1]
+    if ref_p is not None and abs(p - ref_p) > 1e-4:
+        raise SystemExit(f"{col} ({label}): recomputed p {p:.5f} != table {ref_p:.5f}")
+    n_up, n = 0, 0
+    for _, g in q.assign(slide=q.section.str[1]).groupby("slide"):
+        wt = g[g.genotype == "WT"][col]
+        if len(wt) and np.isfinite(wt.iloc[0]):
+            v = g[g.genotype == "cKO"][col].dropna()
+            n_up += int((v > wt.iloc[0]).sum())
+            n += len(v)
+    return f"| {label}{' †' if ref_p is not None else ''} | {fmt(w, unit)} | {fmt(k.min())}–{fmt(k.max(), unit)} | {fp(p)} | {n_up}/{n} |"
+
+
+def junction_results():
+    J = P / "junction"
+    sh = pd.read_csv(J / "shape_sections.csv")
+    st = pd.read_csv(J / "shape_stats.csv").set_index(["set", "measure"])
+    hdr = ["| Measure | WT mouse | cKO mice | p (Crawford–Howell) | cKO above its slide's WT |", "|---|---|---|---|---|"]
+    L = ["## NeuN at the inner EGL / ML junction (Figure 3—figure supplement 2 K–M)", "",
+         "20x litter (1 WT, 4 cKO mice). Edge = lower edge of the NeuN band at the base of the inner EGL per 12 µm block; "
+         "unevenness = SD about its ±50 µm running median, noise removed (junction_neun.py). Rows marked † were checked "
+         "against the stats table the figures were drawn from.", "",
+         "### Curated straight crops (main; supplement 2 L, M) and shape classes", ""] + hdr
+    for set_, nm in (("curated", "curated crops"), ("straight", "straight walls"), ("tip", "folium tips")):
+        for col, lab in (("NeuN_edge_sdc", "NeuN edge"), ("DAPI_edge_sdc", "DAPI edge (control)")):
+            q = sh[sh.set == set_]
+            L.append(ch(q, col, f"{lab}, {nm}", ref_p=st.loc[(set_, col)].p_ch_20x))
+    js = pd.read_csv(J / "sections.csv")
+    jst = pd.read_csv(J / "stats.csv").set_index("measure")
+    L += ["", "### Whole sections", ""] + hdr
+    for col, lab in (("NeuN_edge_sdc", "NeuN edge"), ("DAPI_edge_sdc", "DAPI edge (control)"), ("p27_edge_sdc", "p27 edge")):
+        L.append(ch(js, col, lab, ref_p=jst.loc[col].p_ch_20x))
+    rows = [one(js, c, lab, "µm", jst) for c, lab in (("NeuN_edge_sdc", "NeuN edge"), ("DAPI_edge_sdc", "DAPI edge (control)"),
+                                                       ("p27_edge_sdc", "p27 edge"))]
+    for r in rows:
+        r["label"] += " †"
+    L += [""] + table(rows, "All 25 sections, both litters (litter as a factor)")
+    rs = pd.read_csv(J / "row_sections.csv")
+    rst = pd.read_csv(J / "row_stats.csv").set_index("measure")
+    cs = pd.read_csv(J / "cell_sections.csv")
+    cst = pd.read_csv(J / "cell_stats.csv").set_index("measure")
+    ce = pd.read_csv(J / "cells" / "centres_sections.csv")
+    cest = pd.read_csv(J / "cells" / "centres_stats.csv").set_index(["subset", "measure"])
+    L += ["### Supporting measures (not in the figure)", ""] + hdr
+    for col, lab, u in (("neun_porosity", "Porosity of the NeuN+ row", ""), ("neun_gap5_share", "Row length in NeuN gaps ≥ 5 µm", ""),
+                        ("neun_lac8", "Lacunarity, 8 µm", "")):
+        L.append(ch(rs, col, lab, u, ref_p=rst.loc[col].p_ch))
+    for col, lab in (("neun_rms5_bj", "Edge depth difference 5 µm apart"), ("neun_rms50_bj", "Edge depth difference 50 µm apart"),
+                     ("dapi_rms50_bj", "DAPI edge, 50 µm apart")):
+        L.append(ch(cs, col, lab, ref_p=cst.loc[col].p_ch))
+    cc = ce[ce.subset == "curated"]
+    for col, lab, u in (("row_pos_per_mm", "NeuN+ nuclei in the row, per mm (curated)", ""),
+                        ("ml_pos_per_mm", "NeuN+ nuclei in the first 25 µm of the ML, per mm (curated)", ""),
+                        ("below_row_fraction", "Share of junctional NeuN+ nuclei below the row (curated)", ""),
+                        ("egl_density_k_mm2", "EGL nuclei found, thousand per mm² (detection check)", "")):
+        L.append(ch(cc, col, lab, u, ref_p=cest.loc[("curated", col)].p_ch))
+    return L + [""]
+
+
 def md5(p):
     h = hashlib.md5()
     with open(p, "rb") as f:
@@ -298,7 +377,7 @@ def freeze(commit):
 def main():
     commit = sys.argv[sys.argv.index("--commit") + 1] if "--commit" in sys.argv else ""
     d = sections()
-    L = results(d)
+    L = results(d) + junction_results()
     k = freeze(commit)
     (OUT / "RESULTS.md").write_text("\n".join(L))
     print(f"{OUT}: {k} files, RESULTS.md {len(L)} lines; every † row matched its table")

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ezh2 cKO Layer Quantification, Automated Pipeline</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a lab notebook page. One reading column for text, figures run wider on white plates (they are
+   publication PNGs on white), tables of mouse-level statistics in mono digits. */
+:root {
+  --bg: #f4f6f7; --plate: #ffffff; --ink: #15191d; --ink2: #4f5861; --muted: #7c858d; --rule: #d9dee2;
+  --wt: #2a78d6; --ko: #eb6834; --sig: #e9f1fb; --note: #fff4ec; --note-rule: #f3c6a8;
+  --sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --cond: "IBM Plex Sans Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111416; --plate: #ffffff; --ink: #e6e9eb; --ink2: #aeb6bd; --muted: #87909a; --rule: #2a3035;
+    --wt: #3987e5; --ko: #d95926; --sig: #17283d; --note: #2a1d15; --note-rule: #6b3d22; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111416; --plate: #ffffff; --ink: #e6e9eb; --ink2: #aeb6bd; --muted: #87909a; --rule: #2a3035;
+  --wt: #3987e5; --ko: #d95926; --sig: #17283d; --note: #2a1d15; --note-rule: #6b3d22; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--sans); }
+.wrap { max-width: 1060px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px; }
+.text { max-width: 68ch; }
+header { display: grid; gap: 10px; border-bottom: 1px solid var(--rule); padding-bottom: 22px; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h1 { font: 600 clamp(28px, 4vw, 40px)/1.1 var(--cond); margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+h2 { font: 600 22px/1.25 var(--cond); margin: 0; text-wrap: balance; }
+h3 { font: 600 16px/1.3 var(--sans); margin: 0; }
+p { margin: 0; }
+.lede { font-size: 17px; color: var(--ink2); max-width: 68ch; }
+section { display: grid; gap: 14px; }
+.chip { display: inline-block; font: 500 12px/1 var(--mono); padding: 4px 7px 3px; border-radius: 3px; color: #fff; vertical-align: 1px; }
+.chip.wt { background: var(--wt); } .chip.ko { background: var(--ko); }
+.note { background: var(--note); border: 1px solid var(--note-rule); border-radius: 6px; padding: 16px 18px; display: grid; gap: 10px; max-width: 80ch; }
+.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.key { border-top: 2px solid var(--ink); padding-top: 10px; display: grid; gap: 4px; min-width: 0; }
+.key .v { font: 500 22px/1.2 var(--mono); font-variant-numeric: tabular-nums; }
+.key .l { color: var(--ink2); font-size: 13.5px; }
+.tablebox { overflow-x: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--plate); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; color: #15191d; }
+th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid #e6eaed; white-space: nowrap; }
+thead th { font: 500 11.5px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .04em; color: #59626b; background: #f6f8f9; position: sticky; top: 0; }
+tbody th { text-align: left; font-weight: 500; }
+td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+td.wt { color: #1f63b5; } td.ko { color: #c2501f; } td.k20 { color: #8a5a3c; }
+tr.sig td, tr.sig th { background: #edf4fd; }
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+figure { margin: 0; display: grid; gap: 10px; }
+figure .plate { background: var(--plate); border: 1px solid var(--rule); border-radius: 6px; padding: 10px; overflow: hidden; }
+figure img { display: block; width: 100%; height: auto; }
+figcaption { color: var(--ink2); font-size: 14px; max-width: 80ch; display: grid; gap: 6px; }
+figcaption b { color: var(--ink); font-weight: 600; }
+.qc { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+code, .path { font: 13px/1.4 var(--mono); overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+hr { border: 0; border-top: 1px solid var(--rule); margin: 6px 0; width: 100%; }
+a { color: var(--wt); }
+:focus-visible { outline: 2px solid var(--wt); outline-offset: 2px; }
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">P7 cerebellum · p27 / NeuN / DAPI · {{n:n.sections|.0f}} sections, {{n:n.mice|.0f}} mice, 2 litters · automated pipeline, no hand edits</div>
+  <h1>Ezh2 cKO Layer Quantification, Automated Pipeline</h1>
+  <p class="lede">The quantification figures from <code>cerebellum_pipeline.py</code>: layers from the out-of-fold U-Net, cleaned, flattened and measured with no hand edits. <span class="chip wt">WT</span> against <span class="chip ko">cKO</span>, all 4 WT and 7 cKO mice of the paper, including the 2018 wild type (slide position 3) that the curated labels never had. Litter is a factor in every layer test. Single nuclei are measured on the 20x litter only (<a href="#nuc">why</a>). EGL and ML thickness are measured on every column that reaches the IGL, and the IGL as its area per mm of surface (<a href="#cols">why</a>).</p>
+</header>
+
+<section aria-labelledby="sum">
+  <h2 id="sum">What changes in the cKO</h2>
+  <div class="keys">
+    <div class="key"><span class="v">{{n:EGL_thick_tm_um.diff|+.1f}} µm</span><span class="l">EGL thickness, cKO − WT, litter-adjusted. WT {{n:EGL_thick_tm_um.wt|.1f}}, cKO {{n:EGL_thick_tm_um.ko|.1f}} µm; p = {{n:EGL_thick_tm_um.p|.2g}} ({{n:EGL_thick_um.p|.2g}} on column medians).</span></div>
+    <div class="key"><span class="v">{{n:oEGL_thick_tm_um.diff|+.1f}} µm</span><span class="l">p27− outer EGL; p = {{n:oEGL_thick_tm_um.p|.2g}}. The p27+ inner EGL: {{n:iEGL_thick_tm_um.diff|+.1f}} µm, p = {{n:iEGL_thick_tm_um.p|.2g}}.</span></div>
+    <div class="key"><span class="v">{{n:ML_thick_tm_um.diff|+.1f}} µm</span><span class="l">ML thickness. WT {{n:ML_thick_tm_um.wt|.1f}}, cKO {{n:ML_thick_tm_um.ko|.1f}} µm; p = {{n:ML_thick_tm_um.p|.2g}} ({{n:ML_thick_um.p|.2g}} on column medians).</span></div>
+    <div class="key"><span class="v">{{n:IGL_area_per_mm.diff|+.1f}} µm</span><span class="l">IGL area per mm of surface, the mean IGL thickness seen from the surface. WT {{n:IGL_area_per_mm.wt|.1f}}, cKO {{n:IGL_area_per_mm.ko|.1f}} µm; p = {{n:IGL_area_per_mm.p|.2g}}.</span></div>
+    <div class="key"><span class="v">{{n:IGL_area_frac.diff|+.3f}}</span><span class="l">IGL share of the section area. WT {{n:IGL_area_frac.wt|.3f}}, cKO {{n:IGL_area_frac.ko|.3f}}; p = {{n:IGL_area_frac.p|.2g}}.</span></div>
+  </div>
+  <div class="text" style="display:grid;gap:10px">
+    <p>Across all 25 sections the cKO EGL is thicker and its ML and IGL thinner. The extra EGL is shared between the p27− outer EGL ({{n:oEGL_thick_tm_um.diff|+.1f}} µm, p = {{n:oEGL_thick_tm_um.p|.2g}}) and the p27+ inner EGL ({{n:iEGL_thick_tm_um.diff|+.1f}} µm, p = {{n:iEGL_thick_tm_um.p|.2g}}), neither under 0.05 on its own, and the p27+ share of the EGL does not change ({{n:iEGL_frac.diff|+.3f}}, p = {{n:iEGL_frac.p|.2g}}). The outer-EGL gain comes from the 2017 litter ({{n:l17.oEGL_thick_tm_um.diff|+.1f}} µm, p = {{n:l17.oEGL_thick_tm_um.p|.2g}}; 2018 litter {{n:l18.oEGL_thick_tm_um.diff|+.1f}} µm), as does most of the EGL gain (<a href="#litters">Each litter alone</a>). The IGL takes a smaller share of the section and the white matter a larger one ({{n:WM_area_frac.diff|+.3f}}, p = {{n:WM_area_frac.p|.2g}}).</p>
+    <p>EGL and ML are measured on every column that reaches the IGL, and the IGL as area per mm of surface. The earlier figures required the IGL to end inside the column, which kept less of the WT surface than of the cKO (<a href="#cols">Which columns are measured</a>). The three main measures come from both litters. Within the 2017 litter alone (3 against 3 mice) the differences are similar, EGL {{n:EGL_thick_tm_um.diff_10x|+.1f}}, ML {{n:ML_thick_tm_um.diff_10x|+.1f}} and IGL {{n:IGL_area_per_mm.diff_10x|+.1f}} µm, with p of {{n:EGL_thick_tm_um.p_10x|.2f}}, {{n:ML_thick_tm_um.p_10x|.2f}} and {{n:IGL_area_per_mm.p_10x|.2f}}.</p>
+    <p>Relative to the section's own ML, NeuN does not differ in any layer; the curated labels' higher NeuN in the cKO IGL ({{n:cur.NeuN_IGL_rel_ML.diff|+.2f}}, p = {{n:cur.NeuN_IGL_rel_ML.p|.2g}}) is gone ({{n:NeuN_IGL_rel_ML.diff|+.2f}}, p = {{n:NeuN_IGL_rel_ML.p|.2g}}) now that the 2018 wild type is in: the two litters go opposite ways ({{n:l17.NeuN_IGL_rel_ML.pct|+.0%}} in the 2017 litter, {{n:l18.NeuN_IGL_rel_ML.pct|+.0%}} in the 2018 litter, where p27 ({{n:l18.p27_IGL_rel_ML.pct|+.0%}}) and DAPI ({{n:l18.DAPI_IGL_rel_ML.pct|+.0%}}) drop in the cKO IGL as well). Three stain ratios are under 0.05, all lower in the cKO: DAPI in the inner EGL ({{n:DAPI_iEGL_rel_ML.diff|+.2f}}, p = {{n:DAPI_iEGL_rel_ML.p|.2g}}) and in the IGL ({{n:DAPI_IGL_rel_ML.diff|+.2f}}, p = {{n:DAPI_IGL_rel_ML.p|.2g}}), and p27 in the inner EGL ({{n:p27_iEGL_rel_ML.diff|+.2f}}, p = {{n:p27_iEGL_rel_ML.p|.2g}}). None of the three is under 0.05 within a litter alone (DAPI in the inner EGL, 2017 litter: p = {{n:DAPI_iEGL_rel_ML.p_10x|.2g}}). With about 30 stain comparisons on this page, and the 20x DAPI clipped in part of the EGL, these are worth a look, not findings. In the 20x litter, the only one where single nuclei can be segmented, the WT mouse's NeuN+ ML nuclei are more elongated than those of each of the four cKO mice (eccentricity {{n:ecc.wt|.3f}} against {{n:ecc.ko|.3f}}, p = {{n:ecc.p|.2g}}), and its elongated nuclei lie closer to radial ({{n:angle_elong.diff|+.1f}}° in the cKO, p = {{n:angle_elong.p|.2g}}). The NeuN+ share does not differ (p = {{n:neun_frac.p|.2g}}).</p>
+  </div>
+</section>
+
+<section aria-labelledby="litters">
+  <h2 id="litters">Each litter alone</h2>
+  <div class="text"><p>The tests above pool the two litters with litter as a factor. Here each litter on its own: the 2017 litter (10x) with Welch's t on 3 WT against 3 cKO mice, and the 2018 litter (20x), its one WT mouse against the four cKO mice (Crawford &amp; Howell, 3 df). Percentages are of the litter's WT value.</p></div>
+  <div class="tablebox"><table>
+    <thead><tr><th scope="col" style="text-align:left">cKO − WT</th><th scope="col">2017 litter</th><th scope="col"></th><th scope="col">p</th><th scope="col">2018 litter</th><th scope="col"></th><th scope="col">p</th><th scope="col">2018 WT</th><th scope="col">2018 cKO mice</th></tr></thead>
+    <tbody>{{t_litter}}</tbody>
+  </table></div>
+  <div class="text"><p>ML and IGL shrink in both litters by similar shares; neither litter reaches p &lt; 0.05 alone except the 2018 IGL area, and the pooled test gets its power from the two agreeing. The thicker EGL, and the p27− outer EGL in particular, is mostly the 2017 litter: the 2018 WT EGL lies inside the cKO range. The stain ratios in the IGL fall in the 2018 cKO for all three stains alike, which points to the IGL as a whole rather than to NeuN.</p></div>
+</section>
+
+<section aria-labelledby="cols">
+  <h2 id="cols">Which columns are measured</h2>
+  <div class="text" style="display:grid;gap:10px">
+    <p>A column is measured when it reads EGL → ML → IGL from the surface and lies at least 50 µm from a flattening error sign: {{n:counted_frac.wt|.1%}} of the surface in WT and {{n:counted_frac.ko|.1%}} in cKO (p = {{n:counted_frac.p|.2g}}). The rest has no EGL at the top ({{n:nocount_no_egl_frac.wt|.1%}} and {{n:nocount_no_egl_frac.ko|.1%}}), has no IGL stretch of at least 8 µm directly below the ML ({{n:nocount_no_igl_frac.wt|.1%}} and {{n:nocount_no_igl_frac.ko|.1%}}) or lies near an error sign ({{n:nocount_near_error_frac.wt|.1%}} and {{n:nocount_near_error_frac.ko|.1%}}).</p>
+    <p>The IGL's lower edge is not required. Where the IGL is thickest, mostly at the folium tips, it lies past the column's end (the folium midline, or 300 µm). Requiring it, as the earlier figures did, keeps {{n:complete_frac.wt|.0%}} of the WT surface but {{n:complete_frac.ko|.0%}} of the cKO (p = {{n:complete_frac.p|.2g}}), so the WT IGL is measured where it is thin. IGL thickness on those columns gives {{n:IGL_thick_complete_tm_um.diff|+.1f}} µm (p = {{n:IGL_thick_complete_tm_um.p|.2g}}) and depends on small label changes. The IGL area per mm of surface needs no columns and gives {{n:IGL_area_per_mm.diff|+.1f}} µm (p = {{n:IGL_area_per_mm.p|.2g}}).</p>
+    <p>On the curated strips the requirement did not favour either genotype (share kept, cKO − WT {{n:curn.complete_frac.diff|+.3f}}). Their 10x columns reach 300–470 µm deep, having been built at the earlier pixel size, so the IGL ended inside most of them.</p>
+  </div>
+  <figure>
+    <div class="plate"><img src="img/Q1c_columns_measured.png" alt="Dot plots of the share of surface measured, the share where the IGL ends inside the column, and the IGL thickness on those columns, WT against cKO" loading="lazy"></div>
+    <figcaption><p><b>Figure 1, columns.</b> A: share of each section's surface measured. B: the share in which the IGL also ends inside the column, the earlier rule. C: IGL thickness on B's columns only, 10 % trimmed mean.</p></figcaption>
+  </figure>
+  <div class="tablebox"><table>
+    <thead><tr><th scope="col" style="text-align:left">Measure (mouse means)</th><th scope="col">WT</th><th scope="col">cKO</th><th scope="col">cKO − WT, litter-adj.</th><th scope="col">95 % CI</th><th scope="col">p</th><th scope="col">p, no litter term</th><th scope="col">p, 2017 only</th></tr></thead>
+    <tbody>{{t_cols}}</tbody>
+  </table></div>
+</section>
+
+<section aria-labelledby="cmp">
+  <h2 id="cmp">Against the curated labels and a single network</h2>
+  <div class="text"><p>The same tests three ways. <b>Pipeline</b>: this page, 25 sections, each mouse segmented by the network that never saw it. <b>Curated</b>: the 19 hand-curated sections (3 WT, 6 cKO mice). They have no 2018 wild type, so their genotype difference comes from the 2017 litter alone. They are measured with this page's rule where it applies to them: EGL and ML on the curated strips' columns that reach the IGL, and IGL area over the pipeline's surface length for the same section (the curated flattening unrolled only 23.6 of s4_A's 28.5 mm). Values marked † are from the earlier curated report. Values marked ‡ (outer and inner EGL, curated and one-network columns) use the earlier p27 split, which counted p27-bright samples anywhere in the column; the pipeline column uses the split in Figure 5. <b>One network</b>: the pipeline again with every section segmented by the average of the four fold networks, which removes any bias from which network measured which mouse; sections from trained mice are then partly in-sample. The nuclei were not re-measured for it.</p></div>
+  <div class="tablebox"><table>
+    <thead><tr><th scope="col" style="text-align:left">cKO − WT, litter-adj.</th><th scope="col">Pipeline</th><th scope="col">p</th><th scope="col">Curated</th><th scope="col">p</th><th scope="col">One network</th><th scope="col">p</th></tr></thead>
+    <tbody>{{t_cmp}}</tbody>
+  </table></div>
+  <div class="text" style="display:grid;gap:10px">
+    <p>All three agree in direction for every layer measure. Since the curated set has only the 2017 wild type, compare it with the pipeline's 2017 litter: EGL {{n:curn.EGL_thick_tm_um.diff|+.1f}} against {{n:EGL_thick_tm_um.diff_10x|+.1f}} µm, ML {{n:curn.ML_thick_tm_um.diff|+.1f}} against {{n:ML_thick_tm_um.diff_10x|+.1f}} µm, IGL area per mm {{n:curn.IGL_area_per_mm.diff|+.1f}} against {{n:IGL_area_per_mm.diff_10x|+.1f}} µm.</p>
+    <p>Using one network for every section moves the EGL, ML and IGL differences by at most 0.41 µm ({{n:ens.EGL_thick_tm_um.diff|+.1f}}, {{n:ens.ML_thick_tm_um.diff|+.1f}} and {{n:ens.IGL_area_per_mm.diff|+.1f}} µm); the area shares and stain ratios hardly move. The earlier IGL measure, thickness on the columns where the IGL ends, moves from {{n:IGL_thick_complete_tm_um.diff|+.1f}} to {{n:ens.IGL_thick_complete_tm_um.diff|+.1f}} µm.</p>
+  </div>
+</section>
+
+<section aria-labelledby="size">
+  <h2 id="size">Layer size</h2>
+  <figure>
+    <div class="plate"><img src="img/Q1_layer_size.png" alt="Dot plots of EGL and ML thickness, IGL area per mm of surface, section area and layer area fractions, WT against cKO with the 2017 and 2018 litters side by side" loading="lazy"></div>
+    <figcaption><p><b>Figure 1.</b> A, B: 10 % trimmed mean thickness over each section's measured columns of the flattened strips (EGL at the surface, then ML, reaching the IGL, at least 50 µm from any flattening error sign); {{n:counted.min|.0%}}–{{n:counted.max|.0%}} of each section's surface is measured. C: IGL area divided by the length of the section's surface. Areas come from the cleaned network label grid. Each genotype shows its 2017 mice (filled circles, left) and 2018 mice (hollow triangles, right); small marks are sections, large marks mice, bars the mean ± SEM over all the genotype's mice. p: cKO − WT on mouse means with litter as a factor.</p></figcaption>
+  </figure>
+  <div class="tablebox"><table>
+    <thead><tr><th scope="col" style="text-align:left">Measure (mouse means)</th><th scope="col">WT</th><th scope="col">cKO</th><th scope="col">cKO − WT, litter-adj.</th><th scope="col">95 % CI</th><th scope="col">p</th><th scope="col">p, no litter term</th><th scope="col">p, 2017 only</th></tr></thead>
+    <tbody>{{t_size}}</tbody>
+  </table></div>
+  <figure>
+    <div class="plate"><img src="img/Q1s_column_thickness.png" alt="Cumulative distributions of EGL and ML thickness per column for each mouse of both litters" loading="lazy"></div>
+    <figcaption><p><b>Figure 1, supplement.</b> Every measured column of every mouse; 2018 mice dashed, labelled by slide position.</p></figcaption>
+  </figure>
+</section>
+
+<section aria-labelledby="check">
+  <h2 id="check">Do the labels make the difference?</h2>
+  <div class="text"><p>Thickness measured a second way from the stains alone, on the same columns: the EGL bottom where DAPI falls past half way from the section's EGL level to its ML level, the IGL top where NeuN rises past half way from ML to IGL, each held for 4 µm.</p></div>
+  <div class="tablebox"><table>
+    <thead><tr><th scope="col" style="text-align:left">Trimmed means (mouse means)</th><th scope="col">WT</th><th scope="col">cKO</th><th scope="col">cKO − WT, litter-adj.</th><th scope="col">95 % CI</th><th scope="col">p</th><th scope="col">p, no litter term</th><th scope="col">p, 2017 only</th></tr></thead>
+    <tbody>{{t_check}}</tbody>
+  </table></div>
+  <div class="text"><p>On the same columns the stains give a thinner cKO ML ({{n:ML_stain_thick_tm_um.diff|+.1f}} µm, p = {{n:ML_stain_thick_tm_um.p|.2g}}), the same direction as the labels' {{n:ML_thick_tm_um.diff|+.1f}} µm but less certain, and almost no EGL difference ({{n:EGL_stain_thick_tm_um.diff|+.1f}} µm). The DAPI cut falls inside the less dense inner EGL, so it does not follow the labelled EGL bottom. The depth of the IGL top below the surface hardly differs (cKO − WT {{n:IGLtop_depth_tm_um.diff|+.1f}} µm, p = {{n:IGLtop_depth_tm_um.p|.2g}}): the thicker EGL and the thinner ML nearly cancel.</p></div>
+</section>
+
+<section aria-labelledby="iegl">
+  <h2 id="iegl">Inner and outer EGL</h2>
+  <figure>
+    <div class="plate"><img src="img/Q5_inner_egl.png" alt="Thickness of the p27-positive inner EGL and p27-negative outer EGL, the p27 profile through the EGL, EGL and ML medians and the inner share at two cuts" loading="lazy"></div>
+    <figcaption><p><b>Figure 5.</b> The outer / inner EGL split (updated 2026-12-22): one boundary per column at the upper edge of the p27+ band, where p27 passes half way from the local ML level to the local IGL level (both taken within 250 µm along the surface), kept continuous along the surface. The outer EGL never touches the ML: a column without a p27+ band (no 6 µm of its EGL past the cut, where p27 labelling is eroded or faint) takes the inner-EGL thickness of its neighbours. The outer EGL lies along the pia in the same way (an EGL cell touching the pia is outer EGL); the cut surface at the deep nuclei is not pia, and torn EGL (damage) is left out of the outer and inner EGL (0.4–1.1% of measured columns per WT mouse, 0.7–3.3% per cKO mouse). G and H move the cut to 0.4 and 0.6. D: p27 through the outer and inner EGL, each part stretched to the same length. E, F repeat Figure 1's EGL and ML thickness as column medians, which move in 2 µm sampling steps. On the hand-corrected section the boundary agrees with the hand-drawn one for 84% of EGL samples (median distance 4 µm). The earlier version counted p27-bright samples anywhere in the column, which put the dim lowest part of the inner EGL into the outer EGL.</p></figcaption>
+  </figure>
+  <div class="tablebox"><table>
+    <thead><tr><th scope="col" style="text-align:left">Measure (mouse means)</th><th scope="col">WT</th><th scope="col">cKO</th><th scope="col">cKO − WT, litter-adj.</th><th scope="col">95 % CI</th><th scope="col">p</th><th scope="col">p, no litter term</th><th scope="col">p, 2017 only</th></tr></thead>
+    <tbody>{{t_iegl}}</tbody>
+  </table></div>
+</section>
+
+<section aria-labelledby="int">
+  <h2 id="int">Stain intensity</h2>
+  <figure>
+    <div class="plate"><img src="img/Q2_profiles_layer.png" alt="p27, NeuN and DAPI profiles through EGL, ML and IGL in layer coordinates with the cKO minus WT difference" loading="lazy"></div>
+    <figcaption><p><b>Figure 2.</b> Each column's outer EGL, inner EGL (Figure 5's split) and ML stretched to the same length and the first 40 µm of its IGL (samples past an IGL bottom left out), then scaled so the section's own ML is 0 and its IGL 1, which cancels exposure, bleaching and the camera offset. Solid: 2017 litter (± SEM over mice); dashed: 2018 litter. Lower row: cKO − WT with litter as a factor and its 95 % CI.</p></figcaption>
+  </figure>
+  <figure>
+    <div class="plate"><img src="img/Q3_layer_intensity.png" alt="Dot plots of outer EGL, inner EGL and IGL intensity relative to ML for p27, NeuN and DAPI" loading="lazy"></div>
+    <figcaption><p><b>Figure 3.</b> Mean stain per layer relative to the section's ML, on the measured columns; the outer and inner EGL are the p27− and p27+ parts of each column's EGL (the split in Figure 5, so p27 is low and high there by construction), and the IGL runs to its bottom or the column's end. The camera offset (75 counts; ×16 on the two 10x images stored stretched to 16 bit) is subtracted on the 10x set; on the 20x set it is unknown, so its ratios are slightly compressed. The 20x DAPI is clipped in part of the EGL (found on the H3K27me3 slides), which caps the DAPI EGL ratios there.</p></figcaption>
+  </figure>
+  <div class="tablebox"><table>
+    <thead><tr><th scope="col" style="text-align:left">Measure (mouse means)</th><th scope="col">WT</th><th scope="col">cKO</th><th scope="col">cKO − WT, litter-adj.</th><th scope="col">95 % CI</th><th scope="col">p</th><th scope="col">p, no litter term</th><th scope="col">p, 2017 only</th></tr></thead>
+    <tbody>{{t_int}}</tbody>
+  </table></div>
+  <figure>
+    <div class="plate"><img src="img/Q2s_profiles_depth.png" alt="p27, NeuN and DAPI profiles against depth below the surface" loading="lazy"></div>
+    <figcaption><p><b>Figure 2, supplement.</b> The same profiles against depth in µm, where the layer boundaries move under the curves.</p></figcaption>
+  </figure>
+</section>
+
+<section aria-labelledby="nuc">
+  <h2 id="nuc">Nuclei in the molecular layer</h2>
+  <div class="text"><p>NeuN+ DAPI nuclei inside the pipeline's ML label, at least 3 µm from the EGL and IGL, on the <b>20x sections only</b> (2018 litter: one WT, four cKO mice). They are segmented with Cellpose-SAM on DAPI, each object cut to the thresholded DAPI nucleus; the earlier threshold-and-watershed segmentation cut single elongated nuclei into round pieces. Single nuclei cannot be found reliably on the 10x images: Cellpose assigns only 20–43% of the ML's nuclear DAPI signal to nuclei (84–92% at 20x) and finds almost none in four of six 90 µm tiles, so the 2017 litter is left out of every nucleus measure (its layer and stain measures above are kept). Angle: between each nucleus's long axis and the line perpendicular to the IGL; orientation is read from the elongated nuclei (eccentricity ≥ 0.85). With one WT mouse, p compares it with the four cKO mice (least squares without a litter term, the same as Crawford &amp; Howell's test, 3 df).</p></div>
+  <figure>
+    <div class="plate"><img src="img/Q4_ml_nuclei.png" alt="Eccentricity, share of elongated nuclei, their orientation and NeuN fraction, plus angle distributions and depth profiles" loading="lazy"></div>
+    <figcaption><p><b>Figure 4.</b> The 14 sections of the 2018 litter, {{n:nuc.20x.n.min|,.0f}}–{{n:nuc.20x.n.max|,.0f}} ML nuclei per section ({{n:nuc.20x.pos.min|,.0f}}–{{n:nuc.20x.pos.max|,.0f}} NeuN+). A–D: sections and mice; E–H: means, band ± SEM over the cKO mice.</p></figcaption>
+  </figure>
+  <div class="tablebox"><table>
+    <thead><tr><th scope="col" style="text-align:left">Measure (mouse means)</th><th scope="col">WT</th><th scope="col">cKO</th><th scope="col">cKO − WT</th><th scope="col">95 % CI</th><th scope="col">p, WT mouse v 4 cKO</th></tr></thead>
+    <tbody>{{t_ml}}</tbody>
+  </table></div>
+  <div class="text"><p>The WT mouse's nuclei are more elongated (eccentricity p = {{n:ecc.p|.2g}}; share elongated {{n:elong_frac.wt|.2f}} against {{n:elong_frac.ko|.2f}}, p = {{n:elong_frac.p|.2g}}) and its elongated nuclei closer to radial ({{n:angle_elong.wt|.1f}}° against {{n:angle_elong.ko|.1f}}°, p = {{n:angle_elong.p|.2g}}); the NeuN+ share does not differ (p = {{n:neun_frac.p|.2g}}). The earlier version of this figure pooled the 10x litter's threshold-segmented nuclei and showed no difference. These are the same nuclei as the reviewer-response figures (R5c, R5d).</p></div>
+</section>
+
+<section aria-labelledby="persec">
+  <h2 id="persec">Every section</h2>
+  <div class="tablebox"><table>
+    <thead><tr><th scope="col" style="text-align:left">Section</th><th scope="col">Mouse</th><th scope="col">Genotype</th><th scope="col">Imaging</th><th scope="col">EGL µm</th><th scope="col">p27+ iEGL µm</th><th scope="col">ML µm</th><th scope="col">IGL µm (area / surface)</th><th scope="col">p27 iEGL/ML</th><th scope="col">p27 IGL/ML</th><th scope="col">Eccentricity</th><th scope="col">Elongated angle °</th><th scope="col">NeuN+ share</th></tr></thead>
+    <tbody>{{t_sec}}</tbody>
+  </table></div>
+  <p class="muted text">EGL, iEGL and ML as 10 % trimmed means over the section's measured columns; IGL as area per mm of surface; nuclei measures over its NeuN+ ML nuclei. All values in <span class="path">outputs/pipeline/quant/sections.csv</span> and <span class="path">ml_nuclei_per_section.csv</span>.</p>
+</section>
+
+<section aria-labelledby="meth">
+  <h2 id="meth">How it was measured</h2>
+  <ul class="text">
+    <li><b>Layers:</b> <code>cerebellum_pipeline.py</code>. The U-Net (trained on 191 Allen P7 Nissl sections and the 19 curated IF sections) segments each section with the cross-validation network that held its mouse out; mice in no fold (2018 positions 1 and 3) get the four networks averaged. Cleaning: sparse "EGL" to ML, specks under 0.05 mm², meninges outside the EGL, tissue outside the cerebellum.</li>
+    <li><b>Pixel sizes:</b> 10x 1.0239 µm/px, 20x 0.5119 µm/px, applied from the raw images; nothing is rescaled afterwards.</li>
+    <li><b>Columns:</b> streamlines at right angles to the outer face of the EGL, 2 µm apart, sampled every 2 µm at both magnifications, to 300 µm or the folium midline. A column is measured when it reads EGL → ML → IGL from the surface and is at least 50 µm from a flattening error sign; the IGL's lower edge need not be inside it. Section value: 10 % trimmed mean of the thickness over the measured columns (stain levels: their median).</li>
+    <li><b>IGL size:</b> the IGL area on the cleaned label grid divided by the length of the surface (stretches with no EGL, such as the section's cut face, excluded): the mean IGL thickness seen from the surface.</li>
+    <li><b>Nuclei:</b> 20x sections only. Cellpose-SAM 4.2 (cpsam) on DAPI at native resolution, default thresholds; each object cut to the DAPI foreground (locally adaptive threshold), largest piece kept; kept if 14–120 µm², solidity ≥ 0.7, ≥ 80 % inside the ML and ≥ 3 µm from its borders. NeuN+: ≥ 30 % of the nucleus above 1.44× the local NeuN background (median NeuN between nuclei in the ML, 8 µm blocks, smoothed over 40 µm); one level for all sections (where a two-Gaussian fit to the log nucleus values splits 50/50). A single Otsu level per section missed stretches of weaker NeuN (10–28 % of the ML, varying by section).</li>
+    <li><b>Statistics:</b> each mouse is the mean of its sections. Layers and stains: least squares on mouse means, value ~ genotype + litter (4 WT, 7 cKO mice; 8 residual degrees of freedom). Beside it, Welch's t without the litter term and within the 2017 litter (3 v 3). Nuclei: the WT mouse against the four cKO mice (Crawford &amp; Howell, 3 df).</li>
+  </ul>
+</section>
+
+<hr>
+<section aria-labelledby="files">
+  <h3 id="files">Files</h3>
+  <ul class="text muted">
+    <li><span class="path">scripts/cerebellum_pipeline.py</span> <code>run</code>, <code>quant</code>, <code>nuclei</code> → <span class="path">outputs/pipeline/quant/</span></li>
+    <li><code>QUANT_SRC=pipeline</code> <span class="path">scripts/quant_figures.py</span>, <span class="path">scripts/ml_nuclei_figures.py</span>, <span class="path">scripts/quant_report.py</span> → figures as PNG, PDF and SVG in <span class="path">figures/quant_pipeline/</span>, <span class="path">stats.csv</span>, <span class="path">ml_stats.csv</span></li>
+  </ul>
+</section>
+</div>

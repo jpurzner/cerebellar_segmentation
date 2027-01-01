@@ -115,13 +115,16 @@ OFF = {"10x": -0.15, "20x": 0.15}
 LITTER = {"10x": "2017 litter, 10x", "20x": "2018 litter, 20x"}
 
 
-def group_dots(ax, df, col, ylabel=None, title=None, test=True, ylim=None, fmt="{:.0f}", show_n=False):
+def group_dots(ax, df, col, ylabel=None, title=None, test=True, ylim=None, fmt="{:.0f}", show_n=False, pooled=False,
+               sizes=(8, 28), p_size=6):
     """WT | cKO, each with its 2017 (10x, filled circles, left) and 2018 (20x, hollow triangles, right) mice:
     sections small and light, mice large (mean of the mouse's sections); bar = mean +- SEM over all the genotype's
-    mice. p: cKO vs WT adjusted for litter (tests())."""
+    mice. p: cKO vs WT adjusted for litter (tests()). pooled=True (2026-12-19): both litters drawn alike (filled
+    circles, one column per genotype); the test still adjusts for litter."""
     rng = np.random.default_rng(1)
     am = animal_means(df, col)
     labels = []
+    one = df.imaging.nunique() == 1 or pooled       # one column per genotype, plain labels
     for gi, g in enumerate(("WT", "cKO")):
         ag = am[am.genotype == g][col].to_numpy(float)
         ns = []
@@ -131,18 +134,21 @@ def group_dots(ax, df, col, ylabel=None, title=None, test=True, ylim=None, fmt="
             ns.append(len(a))
             if not len(s):
                 continue
-            x = gi + OFF[m]
-            hollow = m == "20x"
-            ax.scatter(x + rng.uniform(-0.07, 0.07, len(s)), s, s=8, marker=MARK[m], facecolor="none" if hollow else COL[g],
-                       edgecolor=COL[g], linewidth=0.6, alpha=0.5, zorder=3)
-            ax.scatter(x + rng.uniform(-0.025, 0.025, len(a)), a, s=28, marker=MARK[m], facecolor="white" if hollow else COL[g],
+            x = gi + (0 if one else OFF[m])
+            hollow = m == "20x" and not pooled
+            mk = "o" if pooled else MARK[m]
+            ax.scatter(x + rng.uniform(-0.07 if not pooled else -0.09, 0.07 if not pooled else 0.09, len(s)), s, s=sizes[0], marker=mk,
+                       facecolor="none" if hollow else COL[g], edgecolor=COL[g] if not pooled else "none", linewidth=0.6,
+                       alpha=0.5 if not pooled else 0.35, zorder=3)
+            ax.scatter(x + rng.uniform(-0.025, 0.025, len(a)), a, s=sizes[1], marker=mk, facecolor="white" if hollow else COL[g],
                        edgecolor=COL[g] if hollow else "white", linewidth=1.0 if hollow else 0.9, zorder=4)
         if len(ag):
             mu = np.nanmean(ag)
             sem = np.nanstd(ag, ddof=1) / np.sqrt(np.isfinite(ag).sum()) if len(ag) > 1 else 0
             ax.plot([gi - 0.33, gi + 0.33], [mu, mu], color=INK, lw=1.0, zorder=5)
             ax.plot([gi, gi], [mu - sem, mu + sem], color=INK, lw=0.8, zorder=5)
-        labels.append(f"{g}\n{ns[0]} + {ns[1]} mice")
+        n1 = sum(ns)
+        labels.append(f"{g}\n{n1} {'mouse' if n1 == 1 else 'mice'}" if one else f"{g}\n{ns[0]} + {ns[1]} mice")
     ax.set_xticks([0, 1], labels)
     ax.set_xlim(-0.55, 1.55)
     ax.tick_params(axis="x", length=0)
@@ -159,20 +165,22 @@ def group_dots(ax, df, col, ylabel=None, title=None, test=True, ylim=None, fmt="
         top = np.nanmax(np.r_[df[col].to_numpy(float), am[col].to_numpy(float)])
         yb = top + 0.06 * (y1 - y0)
         ax.plot([0, 0, 1, 1], [yb - 0.02 * (y1 - y0), yb, yb, yb - 0.02 * (y1 - y0)], color=MUTED, lw=0.6)
-        ax.text(0.5, yb + 0.015 * (y1 - y0), fmt_p(res["p"]), ha="center", va="bottom", fontsize=6, color=INK2)
+        ax.text(0.5, yb + 0.015 * (y1 - y0), fmt_p(res["p"]), ha="center", va="bottom", fontsize=p_size, color=INK2)
         ax.set_ylim(y0, max(y1, yb + 0.14 * (y1 - y0)))
     return res
 
 
-def legend_groups(fig, y=0.995, x=0.5):
+def legend_groups(fig, y=0.995, x=0.5, litters=("10x", "20x")):
     """one shared legend: genotype by colour, litter / imaging set by shape, section vs mouse by size."""
     from matplotlib.lines import Line2D
     h = [Line2D([], [], marker="o", ls="", markerfacecolor=WT, markeredgecolor="white", markersize=5.5, label="WT"),
          Line2D([], [], marker="o", ls="", markerfacecolor=CKO, markeredgecolor="white", markersize=5.5, label="cKO"),
          Line2D([], [], marker="o", ls="", markerfacecolor=MUTED, markeredgecolor="white", markersize=5, label=LITTER["10x"]),
          Line2D([], [], marker="^", ls="", markerfacecolor="white", markeredgecolor=MUTED, markersize=5, label=LITTER["20x"]),
-         Line2D([], [], marker="o", ls="", markerfacecolor=MUTED, alpha=0.5, markersize=3, label="section (large: mouse)"),
-         Line2D([], [], color=INK, lw=1.0, label="mean ± SEM, all mice")]
+         Line2D([], [], marker="o" if "10x" in litters else "^", ls="", markerfacecolor=MUTED if "10x" in litters else "none",
+                markeredgecolor=MUTED, alpha=0.5, markersize=3, label="section (large: mouse)"),
+         Line2D([], [], color=INK, lw=1.0, label="mean ± SEM, all mice" if len(litters) > 1 else "mean ± SEM over mice")]
+    h = [e for e in h if e.get_label() not in [LITTER[m] for m in LITTER if m not in litters]]
     fig.legend(handles=h, loc="upper center", bbox_to_anchor=(x, y), ncol=6, handletextpad=0.3, columnspacing=1.1)
 
 

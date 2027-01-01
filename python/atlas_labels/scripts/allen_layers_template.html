@@ -1,0 +1,328 @@
+<title>Allen P7 Layer Labels</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* layout: one reading column; a results strip, then a gallery of section pairs (old | new) with a grading row under each */
+:root {
+  --bg: #f6f5f9; --surface: #ffffff; --ink: #19171f; --ink2: #4b4856; --muted: #7a7684; --rule: #dedbe6;
+  --accent: #5b3f9e;                       /* cresyl violet, the stain's own colour */
+  --egl: #c99a00; --igl: #1f9e4a; --wm: #d4620f;
+  --good: #1f8a4c; --part: #b07a00; --bad: #c2362b;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15131a; --surface: #1e1b25; --ink: #ece9f3; --ink2: #bdb8c9; --muted: #8e899b; --rule: #34303e;
+  --accent: #b9a3ef; --egl: #f2c94c; --igl: #5ad37f; --wm: #ff9a4d; --good: #5ad37f; --part: #f2c94c; --bad: #ff7b6e; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #15131a; --surface: #1e1b25; --ink: #ece9f3; --ink2: #bdb8c9; --muted: #8e899b; --rule: #34303e;
+  --accent: #b9a3ef; --egl: #f2c94c; --igl: #5ad37f; --wm: #ff9a4d; --good: #5ad37f; --part: #f2c94c; --bad: #ff7b6e; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 30px; }
+header { display: grid; gap: 8px; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+h1 { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 600; text-wrap: balance; }
+h2 { margin: 0; font-size: 20px; font-weight: 600; text-wrap: balance; }
+p { margin: 0; }
+.text { max-width: 72ch; display: grid; gap: 10px; color: var(--ink2); }
+.text b { color: var(--ink); font-weight: 600; }
+.text ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.text p { margin: 0; }
+section { display: grid; gap: 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--ink2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 16px; height: 16px; border-radius: 3px; display: inline-block; border: 1px solid rgba(0,0,0,.25); }
+.tablebox { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 12px; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { font-weight: 600; color: var(--ink2); font-size: 12.5px; }
+tbody tr:last-child td { border-bottom: 0; }
+td.best { font-weight: 600; color: var(--accent); }
+.plate { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 10px; }
+.plate img { display: block; width: 100%; height: auto; }
+figcaption { font-size: 13px; color: var(--ink2); max-width: 80ch; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; font-size: 13px; color: var(--ink2); }
+.status { font: 12px/1.4 var(--mono); color: var(--muted); }
+.gallery { display: grid; gap: 22px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px; display: grid; gap: 10px; min-width: 0; }
+.card.g-good { border-left: 4px solid var(--good); } .card.g-part { border-left: 4px solid var(--part); } .card.g-bad { border-left: 4px solid var(--bad); }
+.head { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
+.head .sec { font-weight: 600; font-size: 16px; }
+.head .meta { font: 12.5px/1.4 var(--mono); color: var(--muted); }
+.head .prev { font-size: 13px; color: var(--ink2); }
+.pair { position: relative; }
+.pair img { display: block; width: 100%; height: auto; border-radius: 4px; }
+.pair img.lay { position: absolute; inset: 0; pointer-events: none; }
+.strip { margin: 0; display: grid; gap: 6px; }
+.strip .swrap { position: relative; touch-action: none; cursor: crosshair; }
+.strip img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 4px; background: #fff; }
+.strip .cur { position: absolute; width: 2px; margin-left: -1px; background: #e0115f; pointer-events: none; display: none; box-shadow: 0 0 0 1px rgba(255,255,255,.8); }
+.pair { touch-action: none; cursor: crosshair; }
+.pair svg.col { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.pair svg.col .ln { fill: none; stroke: #ffffff; stroke-opacity: .55; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.pair svg.col .cl { fill: none; stroke: #e0115f; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.pair svg.col .halo { fill: none; stroke: #ffffff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: .85; }
+.pair svg.col .pt { fill: #e0115f; stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.readout { font: 12.5px/1.4 var(--mono); color: var(--ink2); min-height: 1.4em; }
+.pair svg.col .st { fill: #14a046; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pair svg.col .ar { fill: #ffffff; stroke: #14a046; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pair svg.col .stl { font: 600 22px var(--sans); fill: #14a046; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.strip figcaption { font-size: 12.5px; color: var(--muted); }
+.pair img.fill { opacity: var(--fill-op, .4); }
+.pair img.edge { display: var(--edge-show, none); }
+.controls { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; padding: 10px 12px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; font-size: 13.5px; color: var(--ink2); }
+.controls label { display: inline-flex; align-items: center; gap: 8px; }
+.controls input[type=range] { width: min(220px, 50vw); accent-color: var(--accent); }
+.controls input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+.controls output { font: 12.5px/1 var(--mono); min-width: 4ch; color: var(--ink); }
+.controls input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tags { display: grid; grid-template-columns: 1fr 1fr; font: 500 11.5px/1.3 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.grade { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.grade button { font: 500 13px/1 var(--sans); padding: 7px 12px; border-radius: 6px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); cursor: pointer; }
+.grade button[aria-pressed="true"][data-v="good"] { background: var(--good); color: var(--surface); border-color: var(--good); }
+.grade button[aria-pressed="true"][data-v="part"] { background: var(--part); color: var(--surface); border-color: var(--part); }
+.grade button[aria-pressed="true"][data-v="bad"] { background: var(--bad); color: var(--surface); border-color: var(--bad); }
+.grade button:disabled { opacity: .5; cursor: default; }
+.grade button:focus-visible, .grade input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.grade input { flex: 1 1 240px; min-width: 0; font: 13px/1.3 var(--sans); padding: 7px 10px; border-radius: 6px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); }
+.muted { color: var(--muted); }
+code, .path { font: 12.5px/1.4 var(--mono); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">Allen Developing Mouse Brain · P7 sagittal Nissl · 3.96 µm/px · {{n_secs}} sections</div>
+  <h1>Allen P7 Layer Labels</h1>
+  <div class="text"><p>EGL, ML, IGL and white-matter labels for the Allen P7 Nissl series, made from the Nissl alone with the layer model learned on your IF sections. This is version 7: the version 6 flattening (the IF walk and its fixes, the EGL continuous, the walk starting at the lower left and running counter-clockwise) with the deep nuclei now inside the line instead of traced round. Each section below shows version 6 on the left and version 7 on the right, with each layer as a see-through colour (a slider above the sections sets how strong), the start (green) and direction (arrows) of the walk, and under them the flattened strip. Please grade version 7; the new grades are saved separately.</p></div>
+  <div class="legend" aria-label="Layer colours">
+    <span><i class="sw" style="background:rgb(255,214,10)"></i>EGL</span>
+    <span><i class="sw" style="background:rgb(40,110,255)"></i>ML</span>
+    <span><i class="sw" style="background:rgb(0,200,170)"></i>IGL</span>
+    <span><i class="sw" style="background:rgb(240,100,20)"></i>White matter</span>
+    <span><i class="sw" style="background:rgb(225,50,205)"></i>Deep nuclei and white matter</span>
+    <span class="muted">Uncoloured tissue: not labelled</span>
+  </div>
+</header>
+
+<section aria-labelledby="v7">
+  <h2 id="v7">Version 7: the line stays outside the deep nuclei</h2>
+  <div class="text">
+    <p>{{v7_why}}</p>
+    <p>{{v7_line}}.</p>
+    <p>{{v7_anom}}.</p>
+  </div>
+</section>
+
+<section aria-labelledby="v6">
+  <h2 id="v6">Version 6: the walk, a continuous EGL, the anomaly fixes</h2>
+  <div class="text">
+    <p>Your three points, in the IF pipeline's order (<span class="path">scripts/allen_flatten.py</span>):</p>
+    <ul>
+      <li><b>Start and direction.</b> The line is the IF walk (<span class="path">walk.py</span>): one loop round the cortex, 2 µm steps, no jumps, no hops over a cut. It starts at its point nearest the lower left corner of the tissue and runs counter-clockwise as the section is shown, so it first runs along the bottom to the right, then up the back of the cerebellum, over the top and down the front. (The IF rule, starting where the walk leaves the cut surface, put half the starts at the middle or right of the base in these sections.) In each section the green dot is the start and the arrows show the direction; the strip starts at its green mark.</li>
+      <li><b>The EGL is continuous.</b> The only stretch of the line allowed no EGL is the cut surface. That is a stretch of at least 200 µm with no EGL within 40 µm and either white matter within 60 µm, no ML within 30 µm, or the deep region beside it; a pial surface always has ML under its EGL. Everywhere else every column gets EGL at its top:
+        <ul>
+          <li>where it is missing or under 12 µm thick, EGL is filled down to the depth its neighbours have along the line (gaps bridged, at most 1.5 × the median);</li>
+          <li>where IGL or white matter followed right under it, ML is added down to the neighbours' IGL top;</li>
+          <li>the refinement may not start a column below the EGL;</li>
+          <li>where the grid vote lost a thin fill, it is written straight onto the cells the column passes through.</li>
+        </ul></li>
+      <li><b>The IF anomaly patterns, corrected.</b>
+        <ul>
+          <li><b>Sharp EGL peaks</b> in the strip (a cut stopping short of its furrow base): the cut is walked on down the fused EGL (<span class="path">flatten.peak_cuts</span>).</li>
+          <li><b>Cuts that end inside a fused EGL</b> are continued (<span class="path">walk.tip_cuts</span>).</li>
+          <li><b>Sharp turns of the line</b> are cut with arcs that keep to the perimeter.</li>
+          <li><b>Thin caps</b> of other tissue above the EGL become EGL.</li>
+          <li><b>Layer-order errors</b> (IGL missing, IGL in the ML, IGL against the EGL, white matter above the IGL) are corrected as in version 5.</li>
+        </ul></li>
+    </ul>
+    <p>Within 0.9 mm of the midline (86 sections): the walk is one loop in 65 sections (at most 3 pieces), steps at most 2.1 µm, 0 hops over a cut and 0 closed slits. The cut surface (the only stretch allowed no EGL) is a median 2.14 mm long.</p>
+    <p>EGL at the top of the line off the cut surface: median 97.2% before, 100.0% after (lowest 99.9%); a median 1.32 mm of line filled per section.</p>
+    <p>Medians per section, before → after: sharp open turns of the line 11 → 6; sharp EGL peaks (cuts stopping short of the furrow base) 17 → 8; IGL right under the EGL with no ML 127 → 132 µm; columns that end before the IGL 1.21 → 1.32 mm; IGL present along the line 85.4% → 85.3%. Cuts added: 205 at EGL peaks and 94 continued through a fused EGL. IGL in its largest piece: mean 91.1% (version 5) → 90.7%; white-matter pieces median 7 → 7.</p>
+    <p>Move along a strip, or over a section, to see the column there: it is drawn across both images from the line (dot) inward. In each 5 mm row of a strip the top band is version 6's labels on this line and the bottom band is version 7. Under them, red marks stretches the refinement changed and grey marks columns that end before the IGL. Pale grey is the cut surface. Black lines are breaks between pieces of the line; ticks are every 1 mm.</p>
+  </div>
+</section>
+
+<section aria-labelledby="how">
+  <h2 id="how">How it labels a section</h2>
+  <div class="text">
+    <p>The old labels called each pixel by its grey level: darkest EGL, then IGL, white matter, palest ML. The new method uses what the IF sections taught. The section is unrolled into columns at right angles to the surface, as in the IF flattening, and each column is labelled as a whole in the fixed order EGL → ML → IGL → white matter. A dark band at the surface is EGL and one deeper down is IGL, even though they look alike. Pale tissue below the IGL is white matter, even though it looks like ML.</p>
+    <p>Layer thicknesses start from the IF columns (wild-type medians EGL 33, ML 65, IGL 90 µm at Allen size) and are then re-fitted to each section. Each section also learns its own stain model. Boundaries are pulled toward their neighbours along the surface, and the IF repair rules apply: EGL lies on the surface, and small detached islands take the layer around them.</p>
+  </div>
+</section>
+
+<section aria-labelledby="test">
+  <h2 id="test">Tested on the IF sections</h2>
+  <div class="text"><p>The same script ran on the IF sections, each turned into an Allen-like image: DAPI density at 3.96 µm/px. It was scored against your final labels. With the fissures cut correctly, the column model is well ahead of the old method, most of all for white matter, and version 2 adds to that. With the fissures cut automatically, the three are about even on pixel accuracy: in DAPI the fused EGL deep in a fissure is fainter than at the surface, and the automatic cut stops short. The Allen outline was cut by the same automatic step, so fissures are still the thing to watch in the gallery.</p></div>
+  <div class="tablebox"><table>
+    <thead><tr><th scope="col">Fissure cut</th><th scope="col">Method</th><th scope="col">Pixel accuracy</th><th scope="col">EGL</th><th scope="col">ML</th><th scope="col">IGL</th><th scope="col">White matter</th><th scope="col">WM pieces</th><th scope="col">WM in largest piece</th><th scope="col">IGL in largest piece</th></tr></thead>
+    <tbody>{{t_eval}}</tbody>
+  </table></div>
+  <p class="muted" style="font-size:13px">Mean over the 8 sections with the best-graded labels (s1_2, s4_F, s5_A, s5_C, s5_F, s5_G, s6_C, s6_G); layer columns are Dice overlaps. The last three columns are shape checks (your labels: {{truth_shape}}). Files: <span class="path">outputs/allen_layers/if_eval_v2.csv</span>, <span class="path">if_eval_carving.csv</span>.</p>
+</section>
+
+<section aria-labelledby="axis">
+  <h2 id="axis">Across the series</h2>
+  <figure class="plate" style="margin:0"><img src="img/series.png" alt="Layer areas, median layer thickness and IGL continuity for every Allen P7 section against its distance from the midline" loading="lazy"></figure>
+  <figcaption>{{series_caption}}</figcaption>
+</section>
+
+<section aria-labelledby="gal">
+  <h2 id="gal">Sections to grade</h2>
+  <div class="toolbar"><span>Every 4th section within 0.9 mm of the midline. Grade version 6 (right image and the strip).</span><span class="status" id="status" role="status">Connecting…</span></div>
+  <div class="controls" role="group" aria-label="Label display">
+    <label for="op">Colour strength <input type="range" id="op" min="0" max="100" step="5" value="40"><output id="opv" for="op">40%</output></label>
+    <label for="ed"><input type="checkbox" id="ed"> Layer edges</label>
+    <span class="muted">Slide to 0 to see the Nissl alone. The setting applies to every section.</span>
+  </div>
+  <div class="gallery" id="gallery"></div>
+</section>
+</div>
+
+<script>
+const DATA = {{data_json}};
+const $ = (id) => document.getElementById(id);
+const GN = { good: "good", part: "partly right", bad: "wrong" };
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let db = null, state = {}, chains = {};
+function setStatus(t) { $("status").textContent = t; }
+function card(it) {
+  const el = document.createElement("article");
+  el.className = "card"; el.id = "c-" + it.sec;
+  el.innerHTML = `<div class="head"><span class="sec">Section ${it.sec}</span><span class="meta">${it.offset_um >= 0 ? "+" : ""}${it.offset_um} µm from the midline · EGL ${it.EGL} · ML ${it.ML} · IGL ${it.IGL} µm (column medians) · ${Math.round(it.changed * 100)}% of the tissue changed · line ${it.line_mm} mm · EGL along the line ${(it.egl_before * 100).toFixed(1)}% → ${(it.egl_after * 100).toFixed(1)}% · cut surface ${it.cs_mm} mm · start: ${it.start_kind}${it.deep_mm2 > 0 ? " · deep region " + it.deep_mm2 + " mm²" : ""}</span>${it.prev_grade ? `<span class="prev">Version 6: ${GN[it.prev_grade]}${it.prev_note ? " — " + esc(it.prev_note) : ""}</span>` : ""}</div>
+    <div class="tags"><span>Version 6</span><span>Version 7</span></div>
+    <div class="pair"><img src="${it.img}" alt="Section ${it.sec}: Nissl, version 6 (left) and version 7 (right), with the layer labels as see-through colour" width="${it.w}" height="${it.h}" loading="lazy"><img class="lay fill" src="${it.fill}" alt="" aria-hidden="true" width="${it.w}" height="${it.h}" loading="lazy"><img class="lay edge" src="${it.edge}" alt="" aria-hidden="true" width="${it.w}" height="${it.h}" loading="lazy"><svg class="col" viewBox="0 0 ${it.w} ${it.h}" preserveAspectRatio="none" aria-hidden="true"><g class="base"></g><g class="hov"></g></svg></div>
+    <div class="readout" id="ro-${it.sec}">Move along the strip, or over the section, to see a column.</div>
+    <figure class="strip"><div class="swrap"><img src="${it.strip}" alt="Section ${it.sec} flattened: rows of 5 mm along the line, version 6 above version 7 in each row, 300 µm deep" width="${it.sw}" height="${it.sh}" loading="lazy"><div class="cur"></div></div><figcaption>Flattened from the start (green), counter-clockwise, ${it.line_mm} mm of line: version 6 (top band) and version 7 (bottom band) in each 5 mm row; red = refined, grey bar = columns end before the IGL, pale grey = cut surface.</figcaption></figure>`;
+  const g = document.createElement("div"); g.className = "grade";
+  [["good", "Good"], ["part", "Partly right"], ["bad", "Wrong"]].forEach(([v, t]) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.v = v;
+    b.setAttribute("aria-pressed", "false"); b.disabled = true; b.id = `g-${it.sec}-${v}`;
+    b.addEventListener("click", () => { const cur = Object.assign({}, state[it.sec] || {}); cur.grade = cur.grade === v ? "" : v; save(it.sec, cur); });
+    g.append(b);
+  });
+  const n = document.createElement("input"); n.type = "text"; n.id = "note-" + it.sec; n.placeholder = "What is wrong, and where (optional)"; n.disabled = true;
+  n.setAttribute("aria-label", "Note for section " + it.sec);
+  n.addEventListener("change", () => { const cur = Object.assign({}, state[it.sec] || {}); cur.note = n.value.trim(); save(it.sec, cur); });
+  g.append(n); el.append(g);
+  return el;
+}
+function paint(sec) {
+  const r = state[sec] || {}, el = $("c-" + sec);
+  if (!el) return;
+  el.classList.remove("g-good", "g-part", "g-bad");
+  if (r.grade) el.classList.add("g-" + r.grade);
+  ["good", "part", "bad"].forEach((v) => $(`g-${sec}-${v}`).setAttribute("aria-pressed", String(r.grade === v)));
+  const n = $("note-" + sec); if (document.activeElement !== n) n.value = r.note || "";
+}
+function save(sec, cur) {
+  state[sec] = cur; paint(sec); setStatus("Saving…");
+  chains[sec] = (chains[sec] || Promise.resolve()).then(() => db.doc("grades_v7/sec" + sec).set(Object.assign({ sec, version: "v7" }, cur)))
+    .then(() => setStatus("Saved")).catch(() => setStatus("Not saved: you may only be able to view this page"));
+}
+const gal = $("gallery");
+const colCache = {};
+const getCols = (it) => colCache[it.sec] || (colCache[it.sec] = fetch(it.cols).then((r) => r.json()));
+function drawCol(el, it, d, j) {
+  const svg = el.querySelector("svg.col .hov"), z = it.panel_w / d.W, off = it.panel_w + it.panel_gap;
+  if (j == null) { svg.innerHTML = ""; el.querySelector(".cur").style.display = "none"; return; }
+  const c = d.cols[j];
+  const pts = (dx) => { let s = ""; for (let q = 0; q < c.length; q += 2) s += `${(c[q + 1] / 2 * z + dx).toFixed(1)},${(c[q] / 2 * z).toFixed(1)} `; return s; };
+  if (!d._line) {
+    const ln = (dx) => { let s = ""; for (let q = 0; q < d.line.length; q += 2) s += `${(d.line[q + 1] / 2 * z + dx).toFixed(1)},${(d.line[q] / 2 * z).toFixed(1)} `; return s; };
+    d._line = [ln(0), ln(off)];
+  }
+  const x0 = c[1] / 2 * z, y0 = c[0] / 2 * z;
+  svg.innerHTML = [0, off].map((dx) => `<polyline class="halo" points="${pts(dx)}"/><polyline class="cl" points="${pts(dx)}"/><circle class="pt" cx="${(x0 + dx).toFixed(1)}" cy="${y0.toFixed(1)}" r="4"/>`).join("");
+  // cursor on the strip
+  const i = j * d.every, px = Math.floor(i / d.k), row = Math.floor(px / d.row_px), x = px % d.row_px;
+  const img = el.querySelector(".strip img"), cur = el.querySelector(".cur");
+  const sx = img.clientWidth / it.sw, sy = img.clientHeight / it.sh;
+  cur.style.display = "block";
+  cur.style.left = (x * sx + img.offsetLeft) + "px";
+  cur.style.top = ((row * d.row_h + d.tick) * sy + img.offsetTop) + "px";
+  cur.style.height = ((2 * d.band + 2 + 6) * sy) + "px";
+  const depth = (c.length / 2 - 1) > 0 ? "" : " (no column: the line point only)";
+  $("ro-" + it.sec).textContent = `${(i * 0.002).toFixed(2)} mm along the line, row ${row + 1}${depth}`;
+}
+function drawBase(el, it, d) {
+  // the walk: its line, the start (green) and arrows every ~1.5 mm in the direction it runs
+  const g = el.querySelector("svg.col .base"), z = it.panel_w / d.W, off = it.panel_w + it.panel_gap;
+  const P = []; for (let q = 0; q < d.line.length; q += 2) P.push([d.line[q + 1] / 2 * z, d.line[q] / 2 * z]);
+  const step = Math.max(1, Math.round(1500 / 8));            // line points are 8 um apart
+  let out = "";
+  for (const dx of [0, off]) {
+    out += `<polyline class="ln" points="${P.map((p) => (p[0] + dx).toFixed(1) + "," + p[1].toFixed(1)).join(" ")}"/>`;
+    for (let k = step; k < P.length - 2; k += step) {
+      const a = P[k], b = P[k + 2], ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+      out += `<path class="ar" d="M 11 0 L -7 -8 L -7 8 Z" transform="translate(${(a[0] + dx).toFixed(1)} ${a[1].toFixed(1)}) rotate(${ang.toFixed(0)})"/>`;
+    }
+    out += `<circle class="st" cx="${(P[0][0] + dx).toFixed(1)}" cy="${P[0][1].toFixed(1)}" r="7"/><text class="stl" x="${(P[0][0] + dx + 10).toFixed(1)}" y="${(P[0][1] + 22).toFixed(1)}">start</text>`;
+  }
+  g.innerHTML = out;
+}
+const seen = new IntersectionObserver((es) => es.forEach((e) => {
+  if (!e.isIntersecting) return;
+  const it = e.target._it; seen.unobserve(e.target);
+  getCols(it).then((d) => drawBase(e.target, it, d));
+}), { rootMargin: "300px" });
+function linkCard(el, it) {
+  el._it = it; seen.observe(el);
+  const img = el.querySelector(".strip img"), pair = el.querySelector(".pair");
+  const fromStrip = async (e) => {
+    const d = await getCols(it), r = img.getBoundingClientRect();
+    const xn = (e.clientX - r.left) * it.sw / r.width, yn = (e.clientY - r.top) * it.sh / r.height;
+    const row = Math.floor(yn / d.row_h), x = Math.floor(xn);
+    const i = (row * d.row_px + x) * d.k;
+    if (x < 0 || x >= d.row_px || row < 0 || i >= d.N) return;
+    drawCol(el, it, d, Math.min(Math.round(i / d.every), d.cols.length - 1));
+  };
+  const fromPair = async (e) => {
+    const d = await getCols(it), r = pair.getBoundingClientRect();
+    let xn = (e.clientX - r.left) * it.w / r.width; const yn = (e.clientY - r.top) * it.h / r.height;
+    const z = it.panel_w / d.W, off = it.panel_w + it.panel_gap;
+    if (xn >= off) xn -= off; else if (xn > it.panel_w) return;
+    const R = yn / z * 2, C = xn / z * 2;
+    let best = -1, bd = Infinity;
+    for (let j = 0; j < d.cols.length; j++) {
+      const c = d.cols[j];
+      for (let q = 0; q < c.length; q += 2) { const dd = (c[q] - R) ** 2 + (c[q + 1] - C) ** 2; if (dd < bd) { bd = dd; best = j; } }
+    }
+    if (best >= 0 && bd < 400) drawCol(el, it, d, best); else drawCol(el, it, d, null);
+  };
+  img.parentElement.addEventListener("pointermove", fromStrip);
+  img.parentElement.addEventListener("pointerdown", fromStrip);
+  pair.addEventListener("pointermove", fromPair);
+  pair.addEventListener("pointerdown", fromPair);
+  const clear = () => getCols(it).then((d) => drawCol(el, it, d, null));
+  img.parentElement.addEventListener("pointerleave", clear);
+  pair.addEventListener("pointerleave", clear);
+}
+function view(op, ed) {
+  gal.style.setProperty("--fill-op", String(op / 100));
+  gal.style.setProperty("--edge-show", ed ? "block" : "none");
+  $("op").value = op; $("opv").textContent = op + "%"; $("ed").checked = ed;
+  try { localStorage.setItem("allenView", JSON.stringify({ op, ed })); } catch (e) {}
+}
+let v0 = { op: 40, ed: false };
+try { v0 = Object.assign(v0, JSON.parse(localStorage.getItem("allenView") || "{}")); } catch (e) {}
+view(v0.op, v0.ed);
+$("op").addEventListener("input", () => view(+$("op").value, $("ed").checked));
+$("ed").addEventListener("change", () => view(+$("op").value, $("ed").checked));
+DATA.forEach((it) => { const el = card(it); gal.append(el); linkCard(el, it); });
+(async () => {
+  const timer = setTimeout(() => setStatus("Grades can't be saved in this view"), 10000);
+  try { db = (window.claude && window.claude.use) ? await window.claude.use("db") : null; } catch (e) { db = null; }
+  if (!db) { clearTimeout(timer); setStatus("Grades can't be saved in this view"); return; }
+  db.collection("grades_v7").onSnapshot((snap) => {
+    clearTimeout(timer);
+    for (const d of snap.docs) if (!snap.metadata.hasPendingWrites) { const v = d.data(); state[v.sec] = v; }
+    document.querySelectorAll(".grade button, .grade input").forEach((x) => x.disabled = false);
+    DATA.forEach((it) => paint(it.sec));
+    const n = Object.values(state).filter((v) => v.grade).length;
+    setStatus(n ? `${n} of ${DATA.length} graded` : "Ready to grade");
+  }, () => { clearTimeout(timer); setStatus("Grades can't be loaded in this view"); });
+})();
+</script>

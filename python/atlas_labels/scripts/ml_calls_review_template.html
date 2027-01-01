@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML calls next to Purkinje cells</title>
+<meta name="claude:search" content="A review page of microscope image tiles from the border between the molecular layer and the internal granule layer of the developing cerebellum. Each segmented nucleus is shown as a see-through coloured fill, by whether a distance rule keeps it in the analysis. Hand-marked Purkinje cells are yellow rings. The viewer flags kept nuclei that sit against Purkinje cells and adds missed Purkinje cells by clicking; choices are saved.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf2);--mut:light-dark(#5d5a55,#a3a1ad);--line:light-dark(#dedcd6,#2b2d3d);--acc:light-dark(#1d2bd8,#8c96ff);--card:light-dark(#f6f5f2,#151726)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding-top:28px}
+h1{font:600 clamp(32px,5vw,46px)/1.05 Spectral,Georgia,serif;margin:0 0 10px}
+.lede{max-width:72ch;margin:0 0 8px}
+.lede b{color:var(--acc)}
+.facts{max-width:72ch;margin:0 0 6px;font-size:15px;color:var(--mut)}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;max-width:1240px;margin:14px auto 0}
+.bar button,.bar label{font:500 15px Inter,sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.bar button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.bar input[type=checkbox]{width:18px;height:18px}
+.bar input[type=range]{width:110px}
+#status{font-size:14px;color:var(--mut);margin-left:auto}
+#status.err{color:#c0392b}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:22px;padding:18px 0 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.card h2{font:600 16px Inter,sans-serif;margin:2px 4px 8px;display:flex;justify-content:space-between;gap:8px}
+.card h2 span{color:var(--mut);font-weight:500}
+.frame{position:relative;width:100%;aspect-ratio:1;background:#000;border-radius:6px;overflow:hidden;cursor:crosshair}
+.frame img,.frame svg{position:absolute;inset:0;width:100%;height:100%}
+.frame img{object-fit:contain}
+.tip{position:absolute;pointer-events:none;background:rgba(10,10,20,.88);color:#fff;font:13px/1.35 Inter,sans-serif;padding:5px 8px;border-radius:6px;white-space:nowrap;z-index:2;display:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 4px 2px;font-size:15px}
+.row label{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.row input[type=checkbox]{width:20px;height:20px}
+.row input[type=text]{flex:1 1 200px;font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:15px;margin:8px 0 0}
+.key i{display:inline-block;width:16px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.key i.ring{width:14px;height:14px;border-radius:50%;border:2px solid #ffd23f;background:none}
+.key i.ln{height:0;border-top:2px dashed #fff;outline:1px solid #555;border-radius:0}
+.done h2::after{content:"done";color:var(--acc);font-weight:600}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.foot{color:var(--mut);font-size:14px;max-width:72ch;padding-bottom:40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>ML calls next to Purkinje cells</h1>
+  <p class="lede">Every nucleus the whole-section analysis calls in the molecular layer, filled by what the core-ML rule does with it. The rule keeps calls at least <span class="pcl"></span> µm from the IGL and <span class="egl"></span> µm from the EGL. Your Purkinje marks are yellow rings. <b>Click a kept call (green or blue) that sits on or against a Purkinje cell</b> to flag it (red). <b>Click a Purkinje cell that has no ring</b> to add one; click it again to remove it. Tick <b>All checked</b> when a tile is done.</p>
+  <p class="facts" id="facts"></p>
+  <div class="key">
+    <span><i style="background:#2ee6a8"></i>kept, NeuN+</span><span><i style="background:#4f9dff"></i>kept, NeuN−</span>
+    <span><i style="background:#c9c9c9"></i>dropped by the margins</span><span><i style="background:#ff4d4d"></i>flagged by you</span>
+    <span><i class="ring"></i>Purkinje cell (your mark)</span><span><i class="ln"></i><span class="pcl"></span> µm from the IGL</span>
+  </div>
+</header>
+<div class="bar" role="toolbar" aria-label="Views">
+  <button type="button" data-v="faint" aria-pressed="true">Faint DAPI <small>1</small></button>
+  <button type="button" data-v="dapi" aria-pressed="false">DAPI <small>2</small></button>
+  <button type="button" data-v="merge" aria-pressed="false">Merge <small>3</small></button>
+  <button type="button" data-v="p27" aria-pressed="false">p27 <small>4</small></button>
+  <button type="button" data-v="neun" aria-pressed="false">NeuN <small>5</small></button>
+  <label><input type="checkbox" id="calls" checked> Calls <small>C</small></label>
+  <label><input type="checkbox" id="dropped" checked> Dropped</label>
+  <label><input type="checkbox" id="axes"> Long axis</label>
+  <label>Fill <input type="range" id="alpha" min="0.1" max="0.9" step="0.05" value="0.45" aria-label="Fill strength"></label>
+  <span id="status" aria-live="polite">Loading saved checks…</span>
+</div>
+<main>
+  <div class="grid" id="grid"></div>
+  <p class="foot">Tiles are 140 µm wide and centred on the ML/IGL border (solid light-blue line). The dashed white line is the IGL margin of the rule; the thinner dashed line, where present, is the EGL margin. Long axis draws the major axis of elongated NeuN+ calls (eccentricity ≥ <span class="ecc"></span>). Hover a call for its measures. Merge: NeuN green, p27 magenta, DAPI blue. Your checks are saved for this page and read back to test a Purkinje-aware rule.</p>
+</main>
+<script>
+{
+const DATA = /*DATA*/null;
+for (const e of document.querySelectorAll(".pcl")) e.textContent = DATA.pcl_um;
+for (const e of document.querySelectorAll(".egl")) e.textContent = DATA.egl_um;
+for (const e of document.querySelectorAll(".ecc")) e.textContent = DATA.ecc;
+const SVGNS = "http://www.w3.org/2000/svg";
+const COL = { pos: "#2ee6a8", neg: "#4f9dff", drop: "#c9c9c9", flag: "#ff4d4d", pk: "#ffd23f" };
+const PK_UM = 9, HIT_UM = 8;
+let view = "faint", showCalls = true, showDropped = true, showAxes = false, alpha = 0.45, db = null;
+const state = {}, chains = {}, cards = {};
+const status = document.getElementById("status");
+function setStatus(t, err) { status.textContent = t; status.classList.toggle("err", !!err); }
+function el(tag, attrs, parent, text) {
+  const e = tag.startsWith("svg:") ? document.createElementNS(SVGNS, tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+{ // what the marks say about the rule
+  let n = 0, far = 0, near = 0, nearPos = 0;
+  for (const t of DATA.tiles) {
+    for (const p of t.prev) { n++; if (p.di >= DATA.pcl_um) far++; }
+    for (const c of t.calls) if (c.zone === "core" && c.dpk != null && c.dpk <= 10) { near++; if (c.pos) nearPos++; }
+  }
+  document.getElementById("facts").textContent = far + " of your " + n + " marked Purkinje cells lie " + DATA.pcl_um +
+    " µm or more from the IGL, so the margin does not clear them. In these tiles, " + near + " kept calls have their centre within 10 µm of a mark (" + nearPos + " NeuN+).";
+}
+function cur(id) { const s = state[id]; const d = s ? JSON.parse(JSON.stringify(s)) : {}; d.flagged = d.flagged || []; d.added = d.added || []; d.complete = !!d.complete; d.note = d.note || ""; return d; }
+function save(id, doc) {
+  const t = DATA.tiles.find((x) => x.id === id);
+  Object.assign(doc, { section: t.section, r0: t.r0, c0: t.c0, size: t.size, px: t.px, updatedAt: new Date().toISOString() });
+  state[id] = doc; paint(id); total();
+  if (!db) { setStatus("Checks can't be saved in this view. Open the page on claude.ai.", true); return; }
+  setStatus("Saving…");
+  chains[id] = (chains[id] || Promise.resolve()).then(() => db.doc(DATA.collection + "/" + id).set(doc)).then(() => setStatus("Saved"))
+    .catch((e) => setStatus("Not saved: " + (e && e.message ? e.message : "connection problem") + ". Click again to retry.", true));
+}
+function total() {
+  let f = 0, a = 0, d = 0;
+  for (const t of DATA.tiles) { const s = state[t.id]; if (s) { f += (s.flagged || []).length; a += (s.added || []).length; d += s.complete ? 1 : 0; } }
+  if (!status.classList.contains("err") && status.textContent !== "Saving…") setStatus(f + " calls flagged, " + a + " Purkinje cells added, " + d + " of " + DATA.tiles.length + " tiles checked");
+}
+const ptsOf = (c) => c.p.map((q) => q[1] + "," + q[0]).join(" ");
+function inside(c, x, y) {
+  let k = false;
+  for (let i = 0, j = c.p.length - 1; i < c.p.length; j = i++) {
+    const [yi, xi] = c.p[i], [yj, xj] = c.p[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) k = !k;
+  }
+  return k;
+}
+function callAt(t, x, y) {
+  const hits = t.calls.filter((c) => inside(c, x, y));
+  if (hits.length) return hits[0];
+  const r = 1.5 / t.px;
+  return t.calls.filter((c) => Math.hypot(c.x - x, c.y - y) < r * 3 && c.p.some((q) => Math.hypot(q[1] - x, q[0] - y) < r))[0];
+}
+function paint(id) {
+  const c = cards[id], t = c.t, s = cur(id);
+  c.img.src = "img/" + id + "_" + view + ".png";
+  for (const g of [c.fills, c.marks]) while (g.firstChild) g.removeChild(g.firstChild);
+  const sw = t.size / 300;
+  if (showCalls) {
+    for (const k of t.calls) {
+      const flag = s.flagged.includes(k.id);
+      if (k.zone !== "core" && !showDropped && !flag) continue;
+      const col = flag ? COL.flag : k.zone !== "core" ? COL.drop : k.pos ? COL.pos : COL.neg;
+      const a = k.zone !== "core" && !flag ? alpha * 0.7 : alpha;
+      el("svg:polygon", { points: ptsOf(k), fill: col, "fill-opacity": a, stroke: col, "stroke-opacity": Math.min(1, a + 0.25), "stroke-width": flag ? sw * 2 : sw * 0.8 }, c.fills);
+      if (showAxes && k.pos && k.ecc >= DATA.ecc) {
+        const h = k.maj / 2, dy = Math.cos(k.o) * h, dx = Math.sin(k.o) * h;
+        el("svg:line", { x1: k.x - dx, y1: k.y - dy, x2: k.x + dx, y2: k.y + dy, stroke: "#fff", "stroke-width": sw * 1.6, "stroke-linecap": "round" }, c.fills);
+      }
+    }
+  }
+  const pr = PK_UM / t.px;
+  for (const p of t.prev) el("svg:circle", { cx: p.x, cy: p.y, r: pr, fill: "none", stroke: COL.pk, "stroke-width": sw * 2.2 }, c.marks);
+  for (const p of s.added) el("svg:circle", { cx: p.x, cy: p.y, r: pr, fill: "none", stroke: COL.pk, "stroke-width": sw * 2.2, "stroke-dasharray": (t.size / 45) + " " + (t.size / 80) }, c.marks);
+  const core = t.calls.filter((k) => k.zone === "core");
+  c.count.textContent = core.length + " kept (" + core.filter((k) => k.pos).length + " NeuN+) · " + (t.calls.length - core.length) + " dropped · " +
+    s.flagged.length + " flagged · " + (t.prev.length + s.added.length) + " Purkinje";
+  if (document.activeElement !== c.done) c.done.checked = !!s.complete;
+  if (document.activeElement !== c.note) c.note.value = s.note || "";
+  c.card.classList.toggle("done", !!s.complete);
+}
+const grid = document.getElementById("grid");
+for (const t of DATA.tiles) {
+  const card = el("section", { class: "card", "aria-label": t.id }, grid);
+  const h = el("h2", {}, card);
+  el("span", {}, h, t.section + " · " + t.genotype + " · tile " + t.id.split("_t")[1]);
+  const frame = el("div", { class: "frame" }, card);
+  const img = el("img", { alt: "Tile " + t.id + " at the molecular layer and IGL border", draggable: "false" }, frame);
+  const svg = el("svg:svg", { viewBox: "0 0 " + t.size + " " + t.size, preserveAspectRatio: "xMidYMid meet" }, frame);
+  const fills = el("svg:g", {}, svg);
+  const lines = el("svg:g", {}, svg);
+  const lw = t.size / 260;
+  for (const line of t.border) el("svg:polyline", { points: line.map((p) => p[1] + "," + p[0]).join(" "), fill: "none", stroke: "#7fd3ff", "stroke-width": lw * 1.2 }, lines);
+  for (const line of t.line15) el("svg:polyline", { points: line.map((p) => p[1] + "," + p[0]).join(" "), fill: "none", stroke: "#fff", "stroke-width": lw * 1.2, "stroke-dasharray": (t.size / 50) + " " + (t.size / 80) }, lines);
+  for (const line of t.line8) el("svg:polyline", { points: line.map((p) => p[1] + "," + p[0]).join(" "), fill: "none", stroke: "#fff", "stroke-width": lw * 0.8, "stroke-dasharray": (t.size / 90) + " " + (t.size / 90) }, lines);
+  const marks = el("svg:g", {}, svg);
+  const tip = el("div", { class: "tip" }, frame);
+  const row = el("div", { class: "row" }, card);
+  const count = el("strong", {}, row, "");
+  const lab = el("label", {}, row);
+  const done = el("input", { type: "checkbox" }, lab);
+  lab.appendChild(document.createTextNode("All checked"));
+  const note = el("input", { type: "text", placeholder: "Note (optional)", "aria-label": "Note for " + t.id }, card.appendChild(el("div", { class: "row" })));
+  cards[t.id] = { t, card, img, fills, marks, count, done, note, frame };
+  const at = (ev) => { const b = svg.getBoundingClientRect(); return [(ev.clientX - b.left) / b.width * t.size, (ev.clientY - b.top) / b.height * t.size, b]; };
+  frame.addEventListener("click", (ev) => {
+    const [x, y] = at(ev);
+    const d = cur(t.id);
+    const ai = d.added.findIndex((p) => Math.hypot(p.x - x, p.y - y) < HIT_UM / t.px);
+    const k = showCalls ? callAt(t, x, y) : null;
+    if (ai >= 0) d.added.splice(ai, 1);
+    else if (k && (k.zone === "core" || d.flagged.includes(k.id))) { const i = d.flagged.indexOf(k.id); if (i >= 0) d.flagged.splice(i, 1); else d.flagged.push(k.id); }
+    else d.added.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+    save(t.id, d);
+  });
+  frame.addEventListener("mousemove", (ev) => {
+    const [x, y, b] = at(ev);
+    const k = showCalls ? callAt(t, x, y) : null;
+    if (!k) { tip.style.display = "none"; return; }
+    const z = k.zone === "core" ? "kept" : k.zone === "pcl" ? "dropped (< " + DATA.pcl_um + " µm from IGL)" : "dropped (< " + DATA.egl_um + " µm from EGL)";
+    tip.textContent = (k.pos ? "NeuN+" : "NeuN−") + " · " + z + " · ecc " + k.ecc + " · " + k.ang + "° from radial · IGL " + k.di + " µm · EGL " + k.de + " µm" +
+      (k.dpk != null ? " · mark " + k.dpk + " µm" : "");
+    tip.style.display = "block";
+    const fx = ev.clientX - b.left, fy = ev.clientY - b.top;
+    tip.style.left = Math.min(fx + 12, b.width - tip.offsetWidth - 4) + "px";
+    tip.style.top = (fy + 16 + tip.offsetHeight > b.height ? fy - tip.offsetHeight - 8 : fy + 16) + "px";
+  });
+  frame.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+  done.addEventListener("change", () => { const d = cur(t.id); d.complete = done.checked; save(t.id, d); });
+  note.addEventListener("change", () => { const d = cur(t.id); d.note = note.value.slice(0, 500); save(t.id, d); });
+  paint(t.id);
+}
+const repaint = () => { for (const id in cards) paint(id); };
+const buttons = [...document.querySelectorAll(".bar button")];
+function setView(v) { view = v; for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.v === v)); repaint(); }
+for (const b of buttons) b.addEventListener("click", () => setView(b.dataset.v));
+const callsBox = document.getElementById("calls");
+callsBox.addEventListener("change", (e) => { showCalls = e.target.checked; repaint(); });
+document.getElementById("dropped").addEventListener("change", (e) => { showDropped = e.target.checked; repaint(); });
+document.getElementById("axes").addEventListener("change", (e) => { showAxes = e.target.checked; repaint(); });
+document.getElementById("alpha").addEventListener("input", (e) => { alpha = Number(e.target.value); repaint(); });
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" && e.target.type === "text") return;
+  if (e.key === "c" || e.key === "C") { callsBox.checked = !callsBox.checked; showCalls = callsBox.checked; repaint(); return; }
+  const v = ["faint", "dapi", "merge", "p27", "neun"][Number(e.key) - 1];
+  if (v) setView(v);
+});
+(async () => {
+  db = (window.claude && window.claude.use) ? await window.claude.use("db") : null;
+  if (!db) { setStatus("Checks can't be saved in this view. Open the page on claude.ai.", true); return; }
+  const timer = setTimeout(() => setStatus("Can't reach saved checks yet; new checks still save when the connection returns.", true), 10000);
+  db.collection(DATA.collection).onSnapshot((snap) => {
+    for (const d of snap.docs) if (!snap.metadata.hasPendingWrites) state[d.id] = d.data();
+    if (!snap.metadata.fromCache) { clearTimeout(timer); setStatus("Checks load and save automatically"); }
+    repaint();
+    total();
+  }, (e) => { clearTimeout(timer); setStatus("Saved checks can't be loaded right now (" + (e && e.code ? e.code : "error") + ").", true); });
+})();
+}
+</script>
+</body>
+</html>

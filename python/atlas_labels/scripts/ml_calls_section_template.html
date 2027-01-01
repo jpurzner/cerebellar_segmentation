@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML calls over whole sections</title>
+<meta name="claude:search" content="A pan-and-zoom viewer of whole microscope sections of the developing cerebellum (DAPI and NeuN stains, separately or merged), with every segmented nucleus in the molecular layer drawn as a coloured dot or outline: kept for the analysis, dropped by a distance rule, or thrown out by the segmentation. The molecular layer is shaded. The viewer can drop flags where the segmentation is wrong; flags are saved.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf2);--mut:light-dark(#5d5a55,#a3a1ad);--line:light-dark(#dedcd6,#2b2d3d);--acc:light-dark(#1d2bd8,#8c96ff);--card:light-dark(#f6f5f2,#151726)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1500px;margin:0 auto;padding:0 16px}
+header{padding-top:24px}
+h1{font:600 clamp(30px,4.5vw,42px)/1.05 Spectral,Georgia,serif;margin:0 0 8px}
+.lede{max-width:80ch;margin:0 0 6px}
+.lede b{color:var(--acc)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.bar button,.bar label{font:500 15px Inter,sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.bar button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.bar input[type=checkbox]{width:18px;height:18px}
+.bar input[type=range]{width:100px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px}
+.sep{width:1px;align-self:stretch;background:var(--line);margin:0 2px}
+#status{font-size:14px;color:var(--mut);margin-left:auto}
+#status.err{color:#c0392b}
+.view{position:relative;height:min(78vh,1000px);background:#000;border-radius:8px;overflow:hidden;touch-action:none;cursor:grab}
+.view.dragging{cursor:grabbing}
+.view canvas{position:absolute;inset:0;width:100%;height:100%}
+.tip{position:absolute;pointer-events:none;background:rgba(10,10,20,.9);color:#fff;font:13px/1.35 Inter,sans-serif;padding:5px 8px;border-radius:6px;white-space:nowrap;z-index:2;display:none}
+.hud{position:absolute;left:10px;bottom:10px;background:rgba(10,10,20,.75);color:#fff;font:13px Inter,sans-serif;padding:4px 8px;border-radius:6px;pointer-events:none}
+.info{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;margin:10px 2px 4px;font-size:15px}
+.info label{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.info input[type=checkbox]{width:20px;height:20px}
+.info input[type=text]{flex:1 1 260px;font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+.foot{color:var(--mut);font-size:14px;max-width:80ch;padding:6px 0 40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>ML calls over whole sections</h1>
+  <p class="lede">Every nucleus the segmentation found in the molecular layer, on the DAPI image, the NeuN image or both merged (<b>DAPI grey, NeuN magenta</b>). Zoomed out the calls are dots; zoom in (wheel, pinch or +) and they become outlines. <b>Orange objects were thrown out</b> by the segmentation, mostly because they were too big or irregular: usually touching cells it could not split, so they mark the crowded places. The shading is the ML label: <b>yellow is the core the analysis measures</b>, purple the margins it leaves out. <b>Click to drop a flag</b> where the calls are wrong; click a flag to remove it. Drag to pan.</p>
+  <p class="lede"><b>Four segmentations to compare.</b> <b>Old (v1)</b> is what the analysis used so far (threshold + watershed). <b>Rules (v2)</b> rejoins pieces the watershed cut out of one nucleus and keeps slightly curved nuclei. <b>Cellpose</b> uses Cellpose-SAM, a trained model, on DAPI alone or on DAPI + NeuN; <b>StarDist</b> is the lab's pretrained nucleus model (2D_versatile_fluo). Each Cellpose and StarDist cell is trimmed to the same DAPI outline the old method used, so sizes and shapes stay comparable. A <b>dashed white outline</b> marks a cell that the old method had cut into two or more pieces.</p>
+</header>
+<main>
+  <div class="bar" id="secs" role="toolbar" aria-label="Sections"></div>
+  <div class="bar" role="toolbar" aria-label="Segmentation">
+    <span>Segmentation</span>
+    <span id="vers" style="display:contents"></span>
+    <label><input type="checkbox" data-k="joined" checked><span class="sw" style="border:2px dashed #fff;background:transparent"></span>Mark cells the old method cut up</label>
+  </div>
+  <div class="bar" role="toolbar" aria-label="Image">
+    <span>Image</span>
+    <button type="button" data-ch="merge" aria-pressed="true">Merge</button>
+    <button type="button" data-ch="dapi" aria-pressed="false">DAPI</button>
+    <button type="button" data-ch="neun" aria-pressed="false">NeuN</button>
+    <label id="brl">Brightness <input type="range" id="bright" min="0.5" max="3" step="0.1" value="1" aria-label="Image brightness"></label>
+  </div>
+  <div class="bar" role="toolbar" aria-label="Layers">
+    <label><input type="checkbox" data-k="pos" checked><span class="sw" style="background:#2ee6a8"></span>Kept, NeuN+</label>
+    <label><input type="checkbox" data-k="neg" checked><span class="sw" style="background:#4f9dff"></span>Kept, NeuN−</label>
+    <label><input type="checkbox" data-k="drop" checked><span class="sw" style="background:#c9c9c9"></span>Dropped by margins</label>
+    <label><input type="checkbox" data-k="rej" checked><span class="sw" style="background:#ff8a3d"></span>Thrown out</label>
+    <label><input type="checkbox" data-k="zones" checked><span class="sw" style="background:linear-gradient(90deg,#ffd666 50%,#b478ff 50%)"></span>ML zones</label>
+    <label>Fill <input type="range" id="alpha" min="0.1" max="0.9" step="0.05" value="0.4" aria-label="Fill strength"></label>
+    <span class="sep"></span>
+    <button type="button" id="zin" aria-label="Zoom in">+</button>
+    <button type="button" id="zout" aria-label="Zoom out">−</button>
+    <button type="button" id="fit">Whole section</button>
+    <span id="status" aria-live="polite">Loading…</span>
+  </div>
+  <div class="view" id="view"><canvas id="cv"></canvas><div class="tip" id="tip"></div><div class="hud" id="hud"></div></div>
+  <div class="info">
+    <span id="counts"></span>
+    <label><input type="checkbox" id="done"> All checked</label>
+    <input type="text" id="note" placeholder="Note for this section (optional)" aria-label="Note for this section">
+  </div>
+  <p class="foot">Kept and dropped calls are the whole-section analysis's calls (NeuN+ when ≥ 30% of the nucleus is above the NeuN threshold). The core-ML rule keeps calls ≥ <span class="pcl"></span> µm from the IGL and ≥ <span class="egl"></span> µm from the EGL. Thrown-out objects are those with at least half their area in the ML that failed the size (14–120 µm²), solidity (≥ 0.85 old, ≥ 0.7 for the others), in-ML or 3 µm edge tests. Hover an object for its measures, including the share of the nucleus above the NeuN cut-off. Both stains are scaled to the ML, so the IGL is saturated. NeuN is shown linearly; the NeuN+ cut-off (Otsu level of NeuN over the ML) sits at the grey level given under the image. Flags are saved for this page.</p>
+</main>
+<script>
+{
+const DATA = /*DATA*/null;
+for (const e of document.querySelectorAll(".pcl")) e.textContent = DATA.pcl_um;
+for (const e of document.querySelectorAll(".egl")) e.textContent = DATA.egl_um;
+const COL = { pos: "#2ee6a8", neg: "#4f9dff", drop: "#c9c9c9", rej: "#ff8a3d", flag: "#ff3b3b" };
+const WHY = { big: "too big (merged cells?)", irregular: "irregular (merged cells?)", small: "too small", outside: "partly outside the ML", edge: "within 3 µm of the IGL/EGL" };
+const ZONE = ["kept (core)", "dropped (< " + DATA.pcl_um + " µm from IGL)", "dropped (< " + DATA.egl_um + " µm from EGL)"];
+const show = { pos: true, neg: true, drop: true, rej: true, zones: true, joined: true };
+let ver = DATA.default || DATA.versions[0].key;
+let alpha = 0.4, db = null, cur = null, chan = "merge", bright = 1;
+const hasFilter = "filter" in CanvasRenderingContext2D.prototype;
+if (!hasFilter) document.getElementById("brl").hidden = true;
+const off = document.createElement("canvas"), octx = off.getContext("2d");
+const cache = {}, state = {}, chains = {};
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d"), view = document.getElementById("view");
+const tip = document.getElementById("tip"), hud = document.getElementById("hud"), status = document.getElementById("status");
+const V = { s: 0.1, tx: 0, ty: 0 };
+function setStatus(t, err) { status.textContent = t; status.classList.toggle("err", !!err); }
+
+// ---------- sections
+const secBar = document.getElementById("secs");
+const secBtn = {};
+for (const S of DATA.sections) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = S.id + " · " + S.genotype; b.setAttribute("aria-pressed", "false");
+  b.addEventListener("click", () => open(S.id));
+  secBar.appendChild(b); secBtn[S.id] = b;
+}
+function im(key, src) {                                   // lazily loaded image of the open section; redraws when it arrives
+  let b = cur.imgs[key];
+  if (!b) { b = cur.imgs[key] = new Image(); b.onload = draw; b.src = src; }
+  return b.complete && b.naturalWidth ? b : null;
+}
+function img(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+function build(S, callsIn, rejIn) {
+  const B = 64, idx = new Map();
+  const add = (o, kind) => {
+    const p = o[o.length - 1]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    const path = new Path2D();
+    for (let i = 0; i < p.length; i += 2) { const x = p[i], y = p[i + 1]; if (i) path.lineTo(x, y); else path.moveTo(x, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    path.closePath();
+    const it = { o, kind, path, box: [x0, y0, x1, y1] };
+    for (let gy = Math.floor(y0 / B); gy <= Math.floor(y1 / B); gy++) for (let gx = Math.floor(x0 / B); gx <= Math.floor(x1 / B); gx++) {
+      const k = gy * 100000 + gx; if (!idx.has(k)) idx.set(k, []); idx.get(k).push(it);
+    }
+    return it;
+  };
+  const calls = callsIn.map((o) => add(o, o[3] > 0 ? "drop" : o[4] ? "pos" : "neg"));
+  const rej = rejIn.map((o) => add(o, "rej"));
+  for (const it of calls) it.pieces = it.o.length === 12 ? it.o[10] : 1;
+  for (const it of rej) it.pieces = it.o.length === 10 ? it.o[8] : 1;
+  return { calls, rej, idx, B };
+}
+async function open(id) {
+  for (const k in secBtn) secBtn[k].setAttribute("aria-pressed", String(k === id));
+  if (cur && cur.S.id !== id) cur.imgs = {};             // let the browser drop the previous section's images
+  const S = DATA.sections.find((x) => x.id === id);
+  setStatus("Loading " + id + "…");
+  try {
+    if (!cache[id]) {
+      const [ov, zones] = await Promise.all([img("img/" + id + "/overview.jpg"), img("img/" + id + "/zones.png")]);
+      cache[id] = { S, ov, zones, imgs: {}, seg: {} };
+    }
+    await loadSeg(cache[id], ver);
+  } catch (e) { setStatus("Couldn't load " + id + ". Reload the page to try again.", true); return; }
+  cur = cache[id];
+  fit(); paintInfo(); total();
+}
+async function loadSeg(c, v) {                             // one segmentation of one section, fetched when first shown
+  if (c.seg[v]) return;
+  const r = await fetch("data/" + c.S.id + "/" + v + ".json");
+  if (!r.ok) throw new Error(r.status);
+  const d = await r.json();
+  c.seg[v] = build(c.S, d.calls, d.rej);
+}
+// ---------- view
+function size() { const r = view.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); return r; }
+function fit() { if (!cur) return; const r = view.getBoundingClientRect(); const s = Math.min(r.width / cur.S.W, r.height / cur.S.H) * 0.97; V.s = s; V.tx = (r.width - cur.S.W * s) / 2; V.ty = (r.height - cur.S.H * s) / 2; draw(); }
+function zoomAt(f, cx, cy) {
+  if (!cur) return;
+  const r = view.getBoundingClientRect(); const fitS = Math.min(r.width / cur.S.W, r.height / cur.S.H);
+  const s = Math.max(fitS * 0.5, Math.min(8, V.s * f)); f = s / V.s;
+  V.tx = cx - (cx - V.tx) * f; V.ty = cy - (cy - V.ty) * f; V.s = s; draw();
+}
+let raf = 0;
+function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }
+function paint() {
+  const r = size(), dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (!cur) return;
+  const S = cur.S, s = V.s;
+  const toN = (X, Y) => [(X - V.tx) / s, (Y - V.ty) / s];
+  const [nx0, ny0] = toN(0, 0), [nx1, ny1] = toN(r.width, r.height);
+  const T = [dpr * s, 0, 0, dpr * s, dpr * V.tx, dpr * V.ty];
+  const layer = (c, ch) => {                               // one channel: overview, then native blocks in view
+    c.setTransform(...T); c.imageSmoothingEnabled = true;
+    if (hasFilter) c.filter = bright === 1 ? "none" : "brightness(" + bright + ")";
+    const ov = ch === "d" ? cur.ov : im("ovn", "img/" + S.id + "/overview_neun.jpg");
+    if (ov) c.drawImage(ov, 0, 0, ov.width * S.ov, ov.height * S.ov);
+    if (s > 0.3) for (const [br, bc, bh, bw] of S.blocks) {
+      if (bc > nx1 || bc + bw < nx0 || br > ny1 || br + bh < ny0) continue;
+      const b = im(ch + br + "_" + bc, "img/" + S.id + "/" + (ch === "d" ? "b" : "n") + br + "_" + bc + ".jpg");
+      if (b) c.drawImage(b, bc, br, bw, bh);
+    }
+    if (hasFilter) c.filter = "none";
+  };
+  if (chan === "dapi") layer(ctx, "d");
+  else if (chan === "neun") layer(ctx, "n");
+  else {                                                   // merge: DAPI grey + NeuN magenta, added
+    ctx.globalAlpha = 0.8; layer(ctx, "d"); ctx.globalAlpha = 1;
+    if (off.width !== cv.width || off.height !== cv.height) { off.width = cv.width; off.height = cv.height; }
+    octx.setTransform(1, 0, 0, 1, 0, 0); octx.globalCompositeOperation = "source-over"; octx.fillStyle = "#000"; octx.fillRect(0, 0, off.width, off.height);
+    layer(octx, "n");
+    octx.setTransform(1, 0, 0, 1, 0, 0); octx.globalCompositeOperation = "multiply"; octx.fillStyle = "#ff00ff"; octx.fillRect(0, 0, off.width, off.height);
+    octx.globalCompositeOperation = "source-over";
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = "lighter"; ctx.drawImage(off, 0, 0); ctx.globalCompositeOperation = "source-over";
+  }
+  ctx.setTransform(...T);
+  ctx.imageSmoothingEnabled = s < 1.5;
+  if (show.zones) { ctx.globalAlpha = Math.min(0.5, alpha * 0.45); ctx.imageSmoothingEnabled = true; ctx.drawImage(cur.zones, 0, 0, cur.zones.width * S.grid, cur.zones.height * S.grid); ctx.globalAlpha = 1; }
+  const vis = (it) => !(it.box[0] > nx1 || it.box[2] < nx0 || it.box[1] > ny1 || it.box[3] < ny0);
+  const G = cur.seg[ver], list = [];
+  if (!G) return;
+  for (const it of G.calls) if (show[it.kind] && vis(it)) list.push(it);
+  if (show.rej) for (const it of G.rej) if (vis(it)) list.push(it);
+  if (s < 0.55) {
+    const rad = Math.max(1.3, Math.min(3, 3.5 * s / 0.55)) / s;
+    for (const kind of ["drop", "rej", "neg", "pos"]) {
+      ctx.fillStyle = COL[kind]; ctx.globalAlpha = kind === "drop" ? 0.75 : 0.95; ctx.beginPath();
+      for (const it of list) if (it.kind === kind) { const x = it.o[1], y = it.o[2]; ctx.moveTo(x + rad, y); ctx.arc(x, y, rad, 0, 6.2832); }
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.lineWidth = 1.2 / s;
+    for (const it of list) {
+      ctx.globalAlpha = it.kind === "drop" ? alpha * 0.7 : alpha; ctx.fillStyle = COL[it.kind]; ctx.fill(it.path);
+      ctx.globalAlpha = Math.min(1, alpha + 0.35); ctx.strokeStyle = COL[it.kind]; ctx.stroke(it.path);
+    }
+    ctx.globalAlpha = 1;
+    if (show.joined && ver !== "v1") {                     // cells the old method cut up: dashed white outline
+      ctx.setLineDash([3 / s, 2.5 / s]); ctx.lineWidth = 1.6 / s; ctx.strokeStyle = "#fff";
+      for (const it of list) if (it.pieces >= 2) ctx.stroke(it.path);
+      ctx.setLineDash([]);
+    }
+  }
+  if (s < 0.55 && show.joined && ver !== "v1") {           // dots: white ring
+    const rad = Math.max(1.3, Math.min(3, 3.5 * s / 0.55)) / s;
+    ctx.lineWidth = 1.2 / s; ctx.strokeStyle = "#fff"; ctx.beginPath();
+    for (const it of list) if (it.pieces >= 2) { const x = it.o[1], y = it.o[2]; ctx.moveTo(x + rad * 1.7, y); ctx.arc(x, y, rad * 1.7, 0, 6.2832); }
+    ctx.stroke();
+  }
+  // flags, fixed screen size
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const f of flags()) {
+    const X = f.x * s + V.tx, Y = f.y * s + V.ty;
+    ctx.beginPath(); ctx.arc(X, Y, 9, 0, 6.2832); ctx.fillStyle = "rgba(255,59,59,.25)"; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = COL.flag; ctx.stroke();
+  }
+  hud.textContent = (S.px / s < 1 ? (S.px / s).toFixed(2) : (S.px / s).toFixed(1)) + " µm per screen pixel" + (s < 0.55 ? " · dots (zoom in for outlines)" : "");
+}
+// ---------- hit test
+function inPoly(p, x, y) { let k = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const xi = p[i], yi = p[i + 1], xj = p[j], yj = p[j + 1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) k = !k; } return k; }
+function hit(x, y) {
+  if (!cur) return null;
+  const G = cur.seg[ver];
+  if (!G) return null;
+  const B = G.B, L = G.idx.get(Math.floor(y / B) * 100000 + Math.floor(x / B)) || [];
+  const ok = (it) => (it.kind === "rej" ? show.rej : show[it.kind]);
+  const inside = L.filter((it) => ok(it) && inPoly(it.o[it.o.length - 1], x, y));
+  if (inside.length) return inside[0];
+  if (V.s < 0.55) {                                        // dots: nearest centre within a few screen px
+    let best = null, bd = 6 / V.s;
+    for (let gy = -1; gy <= 1; gy++) for (let gx = -1; gx <= 1; gx++) for (const it of G.idx.get((Math.floor(y / B) + gy) * 100000 + Math.floor(x / B) + gx) || []) {
+      if (!ok(it)) continue; const d = Math.hypot(it.o[1] - x, it.o[2] - y); if (d < bd) { bd = d; best = it; }
+    }
+    return best;
+  }
+  return null;
+}
+function describe(it) {
+  const o = it.o, j = it.pieces >= 2 ? " · the old method cut it into " + it.pieces + " pieces" : "";
+  if (it.kind === "rej") return "Thrown out: " + WHY[o[3]] + " · " + o[4] + " µm² · solidity " + o[5] + " · IGL " + o[6] + " µm · EGL " + o[7] + " µm" + j;
+  return (o[4] ? "NeuN+" : "NeuN−") + " (" + Math.round(o[9] * 100) + "% above cut-off) · " + ZONE[o[3]] + " · ecc " + o[5] + " · " + o[6] + "° from radial · IGL " + o[7] + " µm · EGL " + o[8] + " µm" + j;
+}
+// ---------- flags and saving
+function doc() { const s = state[cur.S.id]; const d = s ? JSON.parse(JSON.stringify(s)) : {}; d.flags = d.flags || []; d.note = d.note || ""; d.complete = !!d.complete; return d; }
+function flags() { return cur && state[cur.S.id] ? state[cur.S.id].flags || [] : []; }
+function save(d) {
+  const id = cur.S.id;
+  Object.assign(d, { section: id, px: cur.S.px, updatedAt: new Date().toISOString() });
+  state[id] = d; draw(); paintInfo(); total();
+  if (!db) { setStatus("Flags can't be saved in this view. Open the page on claude.ai.", true); return; }
+  setStatus("Saving…");
+  chains[id] = (chains[id] || Promise.resolve()).then(() => db.doc(DATA.collection + "/" + id).set(d)).then(() => setStatus("Saved"))
+    .catch((e) => setStatus("Not saved: " + (e && e.message ? e.message : "connection problem") + ". Click again to retry.", true));
+}
+function total() {
+  let f = 0, d = 0;
+  for (const S of DATA.sections) { const s = state[S.id]; if (s) { f += (s.flags || []).length; d += s.complete ? 1 : 0; } }
+  if (!status.classList.contains("err") && status.textContent !== "Saving…" && !status.textContent.startsWith("Loading")) setStatus(f + " flags, " + d + " of " + DATA.sections.length + " sections checked");
+}
+const doneBox = document.getElementById("done"), noteBox = document.getElementById("note"), counts = document.getElementById("counts");
+function paintInfo() {
+  if (!cur) return;
+  const S = cur.S, d = doc();
+  const G = cur.seg[ver];
+  if (!G) return;
+  const core = G.calls.filter((c) => c.o[3] === 0), pos = core.filter((c) => c.o[4]).length;
+  const vi = S.vinfo[ver], vl = DATA.versions.find((v) => v.key === ver).label;
+  counts.textContent = S.id + " (" + S.genotype + ", mouse " + S.animal + ") · " + vl + ": " + G.calls.length + " calls, " + core.length + " kept in the core (" + pos + " NeuN+), " +
+    G.rej.length + " thrown out (" + vi.n_merged + " too big or irregular)" + (ver !== "v1" ? ", " + vi.n_joined + " were cut up by the old method" : "") +
+    " · NeuN cut-off at " + Math.round(S.neun_cut * 100) + "% grey · " + d.flags.length + " flags";
+  if (document.activeElement !== doneBox) doneBox.checked = d.complete;
+  if (document.activeElement !== noteBox) noteBox.value = d.note;
+}
+doneBox.addEventListener("change", () => { if (!cur) return; const d = doc(); d.complete = doneBox.checked; save(d); });
+noteBox.addEventListener("change", () => { if (!cur) return; const d = doc(); d.note = noteBox.value.slice(0, 1000); save(d); });
+// ---------- pointer: drag pans, click flags, two fingers pinch
+const P = new Map(); let down = null, pinch = null;
+const local = (e) => { const r = view.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+view.addEventListener("pointerdown", (e) => {
+  view.setPointerCapture(e.pointerId); P.set(e.pointerId, local(e));
+  if (P.size === 1) down = { p: local(e), tx: V.tx, ty: V.ty, moved: false };
+  if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: V.s }; down = null; }
+});
+view.addEventListener("pointermove", (e) => {
+  const q = local(e);
+  if (P.has(e.pointerId)) P.set(e.pointerId, q);
+  if (pinch && P.size === 2) {
+    const [a, b] = [...P.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    zoomAt(pinch.s * d / pinch.d / V.s, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); return;
+  }
+  if (down) {
+    const dx = q[0] - down.p[0], dy = q[1] - down.p[1];
+    if (!down.moved && Math.hypot(dx, dy) > 4) { down.moved = true; view.classList.add("dragging"); tip.style.display = "none"; }
+    if (down.moved) { V.tx = down.tx + dx; V.ty = down.ty + dy; draw(); return; }
+  }
+  if (!cur || e.pointerType === "touch") return;
+  const it = hit((q[0] - V.tx) / V.s, (q[1] - V.ty) / V.s);
+  if (!it) { tip.style.display = "none"; return; }
+  tip.textContent = describe(it); tip.style.display = "block";
+  const r = view.getBoundingClientRect();
+  tip.style.left = Math.max(4, Math.min(q[0] + 14, r.width - tip.offsetWidth - 4)) + "px";
+  tip.style.top = (q[1] + 18 + tip.offsetHeight > r.height ? q[1] - tip.offsetHeight - 10 : q[1] + 18) + "px";
+});
+const up = (e) => {
+  P.delete(e.pointerId);
+  if (P.size < 2) pinch = null;
+  if (down && !down.moved && P.size === 0 && cur && e.type === "pointerup") {
+    const [X, Y] = down.p; const d = doc();
+    const i = d.flags.findIndex((f) => Math.hypot(f.x * V.s + V.tx - X, f.y * V.s + V.ty - Y) < 12);
+    if (i >= 0) d.flags.splice(i, 1); else d.flags.push({ x: Math.round((X - V.tx) / V.s), y: Math.round((Y - V.ty) / V.s) });
+    save(d);
+  }
+  if (P.size === 0) { down = null; view.classList.remove("dragging"); }
+};
+view.addEventListener("pointerup", up); view.addEventListener("pointercancel", up);
+view.addEventListener("pointerleave", () => { tip.style.display = "none"; });
+view.addEventListener("wheel", (e) => { e.preventDefault(); const [x, y] = local(e); zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), x, y); }, { passive: false });
+const mid = () => { const r = view.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
+document.getElementById("zin").addEventListener("click", () => zoomAt(1.6, ...mid()));
+document.getElementById("zout").addEventListener("click", () => zoomAt(1 / 1.6, ...mid()));
+document.getElementById("fit").addEventListener("click", fit);
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" && e.target.type === "text") return;
+  if (e.key === "+" || e.key === "=") zoomAt(1.6, ...mid()); else if (e.key === "-") zoomAt(1 / 1.6, ...mid()); else if (e.key === "0") fit();
+});
+for (const b of document.querySelectorAll("[data-k]")) b.addEventListener("change", () => { show[b.dataset.k] = b.checked; draw(); });
+document.getElementById("alpha").addEventListener("input", (e) => { alpha = Number(e.target.value); draw(); });
+document.getElementById("bright").addEventListener("input", (e) => { bright = Number(e.target.value); draw(); });
+const verBar = document.getElementById("vers");
+for (const v of DATA.versions) {
+  const b = document.createElement("button");
+  b.type = "button"; b.dataset.ver = v.key; b.textContent = v.label; b.setAttribute("aria-pressed", String(v.key === ver));
+  verBar.appendChild(b);
+}
+for (const b of document.querySelectorAll("[data-ver]")) b.addEventListener("click", () => {
+  ver = b.dataset.ver;
+  for (const x of document.querySelectorAll("[data-ver]")) x.setAttribute("aria-pressed", String(x === b));
+  tip.style.display = "none"; draw(); paintInfo();
+  if (cur && !cur.seg[ver]) {
+    const c = cur, v = ver;
+    setStatus("Loading " + b.textContent + "…");
+    loadSeg(c, v).then(() => { if (cur === c && ver === v) { draw(); paintInfo(); } setStatus("Loaded"); total(); })
+      .catch(() => setStatus("Couldn't load that segmentation. Reload the page to try again.", true));
+  }
+});
+for (const b of document.querySelectorAll("[data-ch]")) b.addEventListener("click", () => {
+  chan = b.dataset.ch;
+  for (const x of document.querySelectorAll("[data-ch]")) x.setAttribute("aria-pressed", String(x === b));
+  draw();
+});
+new ResizeObserver(draw).observe(view);
+open(DATA.sections[0].id);
+(async () => {
+  db = (window.claude && window.claude.use) ? await window.claude.use("db") : null;
+  if (!db) { setStatus("Flags can't be saved in this view. Open the page on claude.ai.", true); return; }
+  const timer = setTimeout(() => setStatus("Can't reach saved flags yet; new flags still save when the connection returns.", true), 10000);
+  db.collection(DATA.collection).onSnapshot((snap) => {
+    for (const d of snap.docs) if (!snap.metadata.hasPendingWrites) state[d.id] = d.data();
+    if (!snap.metadata.fromCache) { clearTimeout(timer); setStatus("Flags load and save automatically"); }
+    draw(); paintInfo(); total();
+  }, (e) => { clearTimeout(timer); setStatus("Saved flags can't be loaded right now (" + (e && e.code ? e.code : "error") + ").", true); });
+})();
+}
+</script>
+</body>
+</html>

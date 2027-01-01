@@ -2,13 +2,20 @@
 Figures for the molecular-layer nuclei (2026-11-24), from scripts/ml_nuclei.py outputs.
 
     python scripts/ml_nuclei_figures.py      # -> figures/quant/Q4*.png|pdf|svg, outputs/quant/ml_stats.csv
+    QUANT_SRC=pipeline python3 scripts/ml_nuclei_figures.py
+                                             # from the automated pipeline (cerebellum_pipeline.py nuclei): all 25
+                                             # sections with the 2018 wild type -> figures/quant_pipeline
 
-Unit of replication = mouse (mean of its sections; each section = mean over its kept NeuN+ ML nuclei). 10x (2017
+Pipeline (2026-12-15): 20x sections only (2018 litter, 1 WT vs 4 cKO mice; nuclei from Cellpose-SAM): the 10x images
+cannot be segmented into single nuclei (tested), so they are left out of every single-nucleus measure; the test is
+then the WT mouse against the cKO mice (OLS without the litter term = Crawford & Howell).
+Curated: unit of replication = mouse (mean of its sections; each section = mean over its kept NeuN+ ML nuclei). 10x (2017
 litter, 1.0239 um/px) and 20x (2018 litter) pooled; test: cKO - WT on mouse means with litter as a factor
 (figstyle.tests). Q4s shows what the 10x pixel size alone does to the 20x numbers. The 2018 wild type exists only in
 the old repo's folium crops, so the crops give a second pooled test (2017 sections + 2018 crops, 4 WT / 7 cKO mice),
 written to ml_stats.csv as pooledcrops_*.
 """
+import os
 import sys
 import warnings
 from pathlib import Path
@@ -23,6 +30,13 @@ import quant_layers as QL  # noqa: E402
 
 plt = S.plt
 OUT = QL.OUT
+SRC = os.environ.get("QUANT_SRC", "curated")
+if SRC == "pipeline":
+    OUT = QL.ROOT / "outputs/pipeline/quant"
+    S.FIG = QL.ROOT / "figures/quant_pipeline"
+    S.GROUPS = [("WT", "20x"), ("cKO", "20x")]       # 2026-12-15: single nuclei are not quantified on the 10x images
+PIPE = SRC == "pipeline"
+LABELS = "network ML label (automated pipeline)" if PIPE else "final ML label"
 ELONG = 0.85                # "elongated": the nuclei whose axis means something (round ones come out uniformly oriented)
 SECTIONS = [f.name.replace("ml_nuclei_", "").replace(".csv.gz", "") for f in sorted(OUT.glob("ml_nuclei_s*.csv.gz")) if "_down" not in f.name]
 
@@ -34,7 +48,7 @@ def nuclei(down=False):
         p = OUT / f"ml_nuclei_{s}{tag}.csv.gz"
         if p.exists():
             out.append(pd.read_csv(p))
-    return pd.concat(out, ignore_index=True)
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
 
 
 def per_section(N, subset=None):
@@ -82,6 +96,10 @@ def _curve_panel(ax, xs, curves, ylab, title, ref=None, xlab=None):
         if m == "10x":
             ax.fill_between(xs, mu - se, mu + se, color=S.COL[g], alpha=0.18, lw=0)
             ax.plot(xs, mu, color=S.COL[g], lw=1.4, marker="o", ms=2.8, label=f"{g} 10x")
+        elif PIPE:                                   # 20x only: bands over the cKO mice, solid lines
+            if len(A) > 1:
+                ax.fill_between(xs, mu - se, mu + se, color=S.COL[g], alpha=0.18, lw=0)
+            ax.plot(xs, mu, color=S.COL[g], lw=1.2, marker="^", ms=2.8, mfc="white", label=f"{g} ({len(A)} {'mouse' if len(A) == 1 else 'mice'})")
         else:
             ax.plot(xs, mu, color=S.COL[g], lw=1.0, ls=(0, (3, 1.6)), marker="^", ms=2.8, mfc="white", label=f"{g} 20x")
     if ref is not None:
@@ -123,8 +141,17 @@ def fig_main(N, P, rows):
     _curve_panel(axs[1, 3], (eb[:-1] + eb[1:]) / 2, {k: _mouse_curves(N, *k, "eccentricity", eb, "angle_igl_deg") for k in S.GROUPS},
                  "angle to IGL perpendicular (\u00b0)", "H  Angle by shape", ref=45, xlab="eccentricity")
     axs[1, 0].legend(loc="upper right", handlelength=1.6)
+    if PIPE:
+        S.legend_groups(fig, litters=("20x",))
+        fig.text(0.5, 0.004, "2018 litter only (20x; 1 WT, 4 cKO mice): single nuclei cannot be segmented on the 10x images. NeuN+ nuclei inside the network ML label (\u2265 3 \u00b5m\n"
+                 "from EGL and IGL), Cellpose-SAM on DAPI cut to the DAPI outline. Angle: major axis vs the line perpendicular to the IGL (0\u00b0 radial, 90\u00b0 tangential); "
+                 f"elongated = eccentricity \u2265 {ELONG}.\nA-D: small triangles, sections; large, mice; bar, mean \u00b1 SEM over mice; p: the WT mouse against the 4 cKO mice "
+                 "(equivalent to Crawford & Howell, 3 df). E-H: means; band, \u00b1 SEM over cKO mice.",
+                 ha="center", va="bottom", fontsize=5.8, color=S.INK2)
+        fig.subplots_adjust(left=0.075, right=0.985, top=0.885, bottom=0.17, wspace=0.62, hspace=0.68)
+        return fig
     S.legend_groups(fig)
-    fig.text(0.5, 0.004, "NeuN+ DAPI nuclei inside the final ML label (\u2265 3 \u00b5m from EGL and IGL). Angle: major axis vs the line from the nucleus "
+    fig.text(0.5, 0.004, f"NeuN+ DAPI nuclei inside the {LABELS} (\u2265 3 \u00b5m from EGL and IGL). Angle: major axis vs the line from the nucleus "
              f"perpendicular to the IGL\n(0\u00b0 radial, 90\u00b0 tangential); elongated = eccentricity \u2265 {ELONG}. A-D: dots = sections, ringed = mice, "
              "bar = mean \u00b1 SEM over mice; p: cKO vs WT on mouse\nmeans, litter as a factor. E-H: mean \u00b1 SEM over mice.",
              ha="center", va="bottom", fontsize=5.8, color=S.INK2)
@@ -223,6 +250,8 @@ def fig_crops(rows):
 
 def main():
     N = nuclei()
+    if PIPE:
+        N = N[N.imaging == "20x"]
     P = per_section(N)
     rows = []
     S.save(fig_main(N, P, rows), "Q4_ml_nuclei")
